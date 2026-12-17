@@ -63,11 +63,14 @@ OpenUnlocker 把「勒索软件识别 → 家族画像 → 免费解密器指引
 dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Release
 
 # 2. 构建 WinUI 3 桌面应用（非打包 / 自包含 Windows App SDK）
-dotnet build src\OpenUnlocker.App\OpenUnlocker.App.csproj -c Release -p:Platform=x64
+#    方式 A（推荐）：使用 Visual Studio 的 MSBuild（已安装 VS 2022 后，在「开发者 PowerShell」中可直接调用 msbuild）
+msbuild src\OpenUnlocker.App\OpenUnlocker.App.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:WindowsAppSDKSelfContained=true /m
 
-# 如提示需要 RuntimeIdentifier，可显式指定：
-dotnet build src\OpenUnlocker.App\OpenUnlocker.App.csproj -c Release -p:Platform=x64 -r win-x64
+#    方式 B：先安装 .NET 8 SDK；若机器上已安装 VS 2022，也可尝试
+dotnet build src\OpenUnlocker.App\OpenUnlocker.App.csproj -c Release -p:Platform=x64
 ```
+
+> 说明：WinUI 3（Windows App SDK）的 XAML 编译依赖 Visual Studio 的 MSBuild 任务（`PriGen` / `AppxPackage`），**只装纯 .NET SDK 的机器上 `dotnet build` 可能报 `MSB4062 ... ExpandPriContent`**；这时请改用方式 A，或在 Visual Studio 2022 里直接构建。本仓库的 GitHub Actions 工作流使用 `msbuild` 在 `windows-latest` 上实测通过（生成 `OpenUnlocker.dll` 并打包上传 `OpenUnlocker-win-x64` 制品）。
 
 构建产物位于 `src\OpenUnlocker.App\bin\x64\Release\net8.0-windows10.0.19041.0\win-x64\OpenUnlocker.exe`（不同 SDK 版本路径可能略有差异）。项目设置为 `WindowsPackageType=None` + `WindowsAppSDKSelfContained=true`，无需安装 Windows App Runtime 即可直接运行。
 

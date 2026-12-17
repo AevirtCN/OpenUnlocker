@@ -94,4 +94,4 @@ xUnit（2.9.2）+ Microsoft.NET.Test.Sdk（17.11.1），共 45 个用例，分�
 
 ## 4. CI
 
-`.github/workflows/build.yml` 在 `windows-latest` 上：checkout → setup-dotnet 8 → `dotnet test` 运行 Core 测试 → `dotnet build -c Release -p:Platform=x64` 构建 WinUI 3 应用并上传构建产物 artifact。
+`.github/workflows/build.yml` 在 `windows-latest` 上：checkout → setup-dotnet 8 → `dotnet test` 运行 Core 测试 → `microsoft/setup-msbuild` → `msbuild OpenUnlocker.App.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:WindowsAppSDKSelfContained=true` 构建 WinUI 3 应用 → 上传 `OpenUnlocker-win-x64` 构建产物 artifact（非打包自包含，含 `OpenUnlocker.exe` 及 Windows App SDK 运行时）。
