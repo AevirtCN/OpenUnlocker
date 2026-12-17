@@ -25,7 +25,7 @@ public sealed partial class MainWindow
         {
             Directory.CreateDirectory(shotDir);
             RootGrid.RequestedTheme = ElementTheme.Light;
-            try { AppWindow.Resize(new SizeInt32(1280, 860)); } catch { }
+            try { AppWindow.Resize(new SizeInt32(1840, 1120)); } catch { }
             await Task.Delay(3000);
 
             await CaptureAsync(Path.Combine(shotDir, "01-scan-empty.png"));
@@ -70,6 +70,8 @@ public sealed partial class MainWindow
                 var vm = dbp.ViewModel;
                 vm.SelectedFamily = vm.Items.FirstOrDefault(x => x.Name.Contains("STOP", StringComparison.OrdinalIgnoreCase))
                                     ?? vm.Items.FirstOrDefault();
+                await Task.Delay(400);
+                FindDescendant<ListView>(dbp)?.ScrollIntoView(vm.SelectedFamily);
                 await Task.Delay(900);
                 await CaptureAsync(Path.Combine(shotDir, "05-database.png"));
             }
@@ -106,6 +108,8 @@ public sealed partial class MainWindow
                 var vm = dbp2.ViewModel;
                 vm.SelectedFamily = vm.Items.FirstOrDefault(x => x.Name.Contains("WannaCry", StringComparison.OrdinalIgnoreCase))
                                     ?? vm.Items.FirstOrDefault();
+                await Task.Delay(400);
+                FindDescendant<ListView>(dbp2)?.ScrollIntoView(vm.SelectedFamily);
                 await Task.Delay(900);
                 await CaptureAsync(Path.Combine(shotDir, "10-database-dark.png"));
             }
