@@ -1,0 +1,76 @@
+<Page
+    x:Class="OpenUnlocker.App.Pages.GuidePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:OpenUnlocker.Core.Services"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24,20,24,32" Spacing="14" MaxWidth="1120" HorizontalAlignment="Left">
+
+            <StackPanel Spacing="4">
+                <TextBlock Text="应急恢复指南" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="按顺序执行下面的步骤，先止损、再保留证据、最后才是尝试解密。"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+
+            <InfoBar IsOpen="True" IsClosable="False" Severity="Warning" Title="不建议支付赎金"
+                     Message="支付赎金既不能保证拿回文件，也会助长犯罪。绝大多数现代勒索软件（AES + RSA/ChaCha20 + Curve25519）在密码学上没有捷径；请先尝试免费方案并保留样本。" />
+
+            <ListView x:Name="StepsList" SelectionMode="None"
+                      BorderThickness="1" BorderBrush="{StaticResource CardStrokeBrush}" CornerRadius="8" Padding="4">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="services:GuideStep">
+                        <Grid ColumnSpacing="12" Margin="8,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Width="28" Height="28" CornerRadius="14" VerticalAlignment="Top"
+                                    Background="{StaticResource BrandBlueBrush}">
+                                <TextBlock Text="{x:Bind Order}" Foreground="White" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="3">
+                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Bind Body}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{StaticResource CardStrokeBrush}" BorderThickness="1" CornerRadius="8" Padding="16,14">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="常用外部资源" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· No More Ransom（免费解密器汇总）：" FontWeight="SemiBold" />
+                        <Run Text="https://www.nomoreransom.org/en/decryption-tools.html" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· ID Ransomware（上传勒索信/样本识别家族）：" FontWeight="SemiBold" />
+                        <Run Text="https://id-ransomware.malwarehunterteam.com/" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· Emsisoft 解密工具：" FontWeight="SemiBold" />
+                        <Run Text="https://www.emsisoft.com/en/ransomware-decryption-tools/" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· Avast 解密工具：" FontWeight="SemiBold" />
+                        <Run Text="https://www.avast.com/ransomware-decryption-tools" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· Kaspersky No Ransom（Rakhni / Xorist / Rannoh 等解密器）：" FontWeight="SemiBold" />
+                        <Run Text="https://noransom.kaspersky.com/" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· WanaKiwi（WannaCry 内存私钥恢复，Win7/2008）：" FontWeight="SemiBold" />
+                        <Run Text="https://github.com/gentilkiwi/wanakiwi" />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

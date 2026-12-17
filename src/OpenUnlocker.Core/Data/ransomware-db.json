@@ -1,0 +1,2343 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-17",
+  "attribution": "特征库由 OpenUnlocker 社区维护，数据综合公开的勒索软件分析报告、No More Ransom / Emsisoft / Avast / Kaspersky 等厂商解密器的公开支持列表整理；解密能力以各厂商页面实时说明为准。",
+  "methods": [
+    {
+      "id": "aes-rsa",
+      "name": "AES + RSA 混合加密（主流方案）",
+      "scheme": "每个文件用随机对称密钥加密（AES-128/256，CBC/CTR/CFB 等），对称密钥再用攻击者 RSA-2048/4096 公钥包裹后写入文件头或尾部。",
+      "attack": "密码学本身没有捷径：唯一出路是取得受害者专属 RSA 私钥（勒索者泄露/被查获/解密服务器被端）、或从存活进程内存中找到会话密钥。已知明文对无法恢复 AES 会话密钥。",
+      "families": "Locky、Ryuk、Conti、REvil、LockBit、Cerber、CryptXXX 等绝大多数现代家族",
+      "engine": "key-search（内存转储中定位会话密钥后交给 aes-key）；rsa-unwrap（拿到 PEM 私钥后解包会话密钥）",
+      "notes": "OpenUnlocker 把“定位/解包密钥”和“批量解密文件”拆成两步，便于人工核对与分步验证。"
+    },
+    {
+      "id": "aes-rsa-salsa",
+      "name": "Salsa20 + RSA（STOP/Djvu 体系）",
+      "scheme": "Salsa20 流密码以每文件随机 nonce 加密文件内容；密钥由 RSA 公钥加密后的“私钥信息”决定；无法联网时使用内置离线密钥。",
+      "attack": "离线密钥被公开后可用解密器批量还原（全盘同一离线密钥）；在线密钥唯一且随机，无解。",
+      "families": "STOP / Djvu 及其数百个扩展名变种",
+      "engine": "external（Emsisoft Decryptor for STOP Djvu）",
+      "notes": "离线模式下勒索信中的 ID 以 t1 结尾；这是判断能否免费解密的最快线索。"
+    },
+    {
+      "id": "aes-ecc",
+      "name": "ECC（secp256k1）+ AES",
+      "scheme": "ECC 椭圆曲线 Diffie-Hellman 协商出共享密钥，派生 AES 会话密钥加密文件。",
+      "attack": "若主私钥被公布（如 TeslaCrypt 退场时公开）、或 ECC 参数存在缺陷（弱随机数/共享素因子），可恢复密钥；否则需受害者私钥。",
+      "families": "TeslaCrypt v3/v4、部分 Dharma/CrySiS 变体、Telecrypt 等",
+      "engine": "external（TeslaDecoder / Kaspersky RakhniDecryptor 等）；拿到对称密钥后用 aes-key",
+      "notes": "TeslaCrypt 作者 2016 年公布主解密密钥后已有免费解密器。"
+    },
+    {
+      "id": "chacha-curve25519",
+      "name": "ChaCha20 + Curve25519 / RSA-4096（RaaS 时代）",
+      "scheme": "混合方案：ChaCha20 或 AES 加密文件（含间歇加密以提速），Curve25519/RSA 包装密钥；常见“间歇加密”跳过部分数据块。",
+      "attack": "无公开密码学弱点。仅少数家族因密钥泄露、实现错误（如 nonce 重用）、或执法/研究者获得主密钥而可解；间歇加密会留下部分明文但无法还原被加密块。",
+      "families": "REvil、Conti、LockBit、BlackCat/ALPHV、Royal、Play、Akira、Clop 等",
+      "engine": "external（No More Ransom 检索）；已知明文对时可用 keystream-recovery 尝试流密码 nonce 重用场景",
+      "notes": "“间歇加密”使文件部分可读，但不等于可解密。"
+    },
+    {
+      "id": "aes-ctr-reuse",
+      "name": "流密码 / AES-CTR 的 nonce（IV）重用",
+      "scheme": "AES-CTR、ChaCha20、RC4 等把密钥流与明文异或；若不同文件复用了同一密钥与 nonce，则密钥流完全相同。",
+      "attack": "已知明文攻击：只要有一个文件的原始版本与加密版本，keystream = 明文 XOR 密文，可解密同一密钥流下的其他文件。",
+      "families": "部分存在 IV 重用的勒索变体、固定密钥流的 XOR 锁文件器",
+      "engine": "keystream-recovery",
+      "notes": "样本越长，可恢复的密钥流越长；对周期密钥流（XOR 锁）取满一个周期即可整文件解密。"
+    },
+    {
+      "id": "rc4",
+      "name": "RC4 流密码（会话密钥或固定密钥）",
+      "scheme": "用 RC4（可能 drop 掉前 768/3072 字节）加密文件；密钥可能由 MD5/SHA 派生。",
+      "attack": "RC4 本身不抗已知明文（密钥流 = 明文 XOR 密文），且早期实现常把密钥硬编码或由弱口令派生；拿到密钥/密钥流即可还原。",
+      "families": "部分 Locky 变体、Telecrypt、早期 CryptXXX、若干脚本木马与开源锁文件器",
+      "engine": "rc4-key、keystream-recovery、key-search（algorithms=aes,rc4）",
+      "notes": "RC4 密钥长度不限；派生方式取决于具体家族。"
+    },
+    {
+      "id": "xor-keystream",
+      "name": "XOR / ADD 固定短密钥流",
+      "scheme": "把文件字节与固定 1–4 字节（少数更长）密钥循环异或，或做模 256 加法/减法。",
+      "attack": "无需密钥即可暴力枚举短密钥（1 字节 256 种、2 字节 65536 种）；更长密钥用已知明文恢复密钥流。",
+      "families": "Xorist、Nemucod 及大量自制锁文件器",
+      "engine": "xor-bruteforce、xor-keyed、keystream-recovery",
+      "notes": "Xorist 家族扩展名多变，但“HOW TO DECRYPT FILES.txt”勒索信与固定短密钥是共同点。"
+    },
+    {
+      "id": "password-kdf",
+      "name": "口令派生密钥（PBKDF2 / MD5 / SHA）",
+      "scheme": "AES/RC4 密钥由用户口令经 MD5、SHA-1/256/512 或 PBKDF2 派生；IV 常为全零、固定值或写在密文前 16 字节。",
+      "attack": "弱口令可字典/暴力破解；若口令写在样本或配置里则直接得到。",
+      "families": "HiddenTear 系开源勒索、自制勒索工具、Alcatraz、部分脚本木马",
+      "engine": "aes-key（keyDerivation=md5/sha*/pbkdf2-*）、rc4-key",
+      "notes": "OpenUnlocker 的 AES 引擎内置 8 种密钥派生与 4 种 IV 布局，覆盖绝大多数口令型实现。"
+    },
+    {
+      "id": "aes-ecb",
+      "name": "AES-ECB 单密钥（无随机 IV）",
+      "scheme": "整文件（或分块）用同一 AES-ECB 密钥加密，相同明文块产生相同密文块。",
+      "attack": "模式本身泄露结构；结合已知明文块可做代码本分析，但若密钥足够随机仍需恢复密钥本身（内存搜索或泄露）。",
+      "families": "部分低质量勒索/自制加密器",
+      "engine": "aes-key（mode=ECB）",
+      "notes": "不要与带随机 IV 的 CBC 混淆：ECB 无 IV，填充通常为 PKCS#7。"
+    },
+    {
+      "id": "mbr-boot",
+      "name": "引导扇区 / MBR / 扇区级加密",
+      "scheme": "不加密单个文件，而是改写 MBR/引导扇区或 NTFS 元数据，启动时要求输入密码；数据本身可能用 Salsa20/XTEA 等按扇区加密。",
+      "attack": "密码型变体（Petya/GoldenEye）可用勒索界面上的 32 位密码解密；擦除密钥型（NotPetya）不可逆；原始 MBR 备份型可重建分区表。",
+      "families": "Petya、GoldenEye、NotPetya、Bad Rabbit（文件级为主）、部分擦除型 wiper",
+      "engine": "external（No More Ransom / 专用 Petya 解密器）",
+      "notes": "不要在未备份时随意写入磁盘；对 wiper 类先做磁盘镜像再尝试恢复。"
+    }
+  ],
+  "families": [
+    {
+      "id": "stop-djvu",
+      "name": "STOP / Djvu",
+      "aliases": [
+        "STOP",
+        "Djvu",
+        "STOP Djvu",
+        "Puma",
+        "Promo"
+      ],
+      "firstSeen": "2017-12",
+      "extensions": [
+        ".djvu",
+        ".stop",
+        ".suspend",
+        ".suspended",
+        ".waiting",
+        ".puma",
+        ".pumas",
+        ".pumax",
+        ".promo",
+        ".drume",
+        ".coharos",
+        ".gero",
+        ".hese",
+        ".seto",
+        ".peta",
+        ".moka",
+        ".kvag",
+        ".domn",
+        ".reco",
+        ".rezerv",
+        ".zobe"
+      ],
+      "noteNames": [
+        "_readme.txt",
+        "_openme.txt",
+        "!!!_open_.txt"
+      ],
+      "noteMarkers": [
+        "restore-my-files",
+        "you have to pay",
+        "ds_f",
+        "ваши файлы зашифрованы"
+      ],
+      "algorithm": "Salsa20 流密码（每文件 nonce）+ RSA 包裹的密钥信息；离线模式下使用内置离线密钥",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Emsisoft Decryptor for STOP Djvu",
+      "url": "https://www.emsisoft.com/en/ransomware-decryption-tools/stop-djvu",
+      "notes": "仅“离线密钥”感染（勒索信中的 Personal ID 以 t1 结尾）可免费解密；在线密钥唯一且随机，无解。该家族扩展名极多且持续新增，以 Emsisoft 页面支持列表为准。"
+    },
+    {
+      "id": "xorist",
+      "name": "Xorist",
+      "aliases": [
+        "Xorist",
+        "Xorist v2",
+        "Xorist Lock"
+      ],
+      "firstSeen": "2014",
+      "extensions": [
+        ".xorist"
+      ],
+      "noteNames": [
+        "HOW TO DECRYPT FILES.txt",
+        "HOW-TO-DECRYPT-FILES.txt",
+        "HOW TO DECRYPT FILES.html"
+      ],
+      "noteMarkers": [
+        "xorist",
+        "to decrypt files"
+      ],
+      "algorithm": "固定短密钥（常见 1–4 字节）循环 XOR/ADD 加密；扩展名因变体而异",
+      "status": "free",
+      "engine": "xor-bruteforce",
+      "tool": "OpenUnlocker XOR 引擎 / Kaspersky XoristDecryptor",
+      "url": "https://noransom.kaspersky.com/",
+      "notes": "先用内置“XOR 暴力破解（1–2 字节）”直接试解；密钥更长时用已知明文密钥流恢复或在“XOR 已知密钥”中输入注册表/样本中提取的密钥。"
+    },
+    {
+      "id": "nemucod",
+      "name": "Nemucod",
+      "aliases": [
+        "Nemucod",
+        "NemucodAES",
+        "NemucodLock"
+      ],
+      "firstSeen": "2015",
+      "extensions": [
+        ".crypted",
+        ".krab",
+        ".kraken"
+      ],
+      "noteNames": [
+        "DECRYPT.txt",
+        "RECOVERY.txt",
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "nemucod"
+      ],
+      "algorithm": "早期用固定密钥 XOR；后变为不可逆的 .crypted AES 变体（NemucodAES）",
+      "status": "partial",
+      "engine": "xor-bruteforce",
+      "tool": "OpenUnlocker XOR 引擎（仅旧 XOR 变体）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "旧 XOR 变体可一键暴力解密；后期 NemucodAES 变体无公开解法，请保留样本。"
+    },
+    {
+      "id": "teslacrypt",
+      "name": "TeslaCrypt",
+      "aliases": [
+        "TeslaCrypt",
+        "Bitman",
+        "CryptoLocker 2.0"
+      ],
+      "firstSeen": "2015-02",
+      "extensions": [
+        ".ecc",
+        ".ezz",
+        ".zzz",
+        ".xxx",
+        ".ttt",
+        ".micro",
+        ".mp3"
+      ],
+      "noteNames": [
+        "HOW TO DECRYPT FILES.txt",
+        "DECRYPT_INSTRUCTION.html",
+        "RECOVERY_KEY.txt"
+      ],
+      "noteMarkers": [
+        "teslacrypt",
+        "recovery key",
+        "ecdsa"
+      ],
+      "algorithm": "v1–v2：ECC + AES；v3–v4：secp256k1 ECDH + AES-256-CBC，每文件 AES 密钥经主密钥包裹",
+      "status": "free",
+      "engine": "external",
+      "tool": "TeslaDecoder / Kaspersky RakhniDecryptor",
+      "url": "https://noransom.kaspersky.com/",
+      "notes": "作者 2016 年 5 月停止运营并公开主解密密钥，v1–v4 均有免费解密器（TeslaDecoder 支持 .xxx/.ttt/.micro/.mp3 等）。"
+    },
+    {
+      "id": "gandcrab",
+      "name": "GandCrab",
+      "aliases": [
+        "GandCrab",
+        "GDCB",
+        "KRAB"
+      ],
+      "firstSeen": "2018-01",
+      "extensions": [
+        ".gdcb",
+        ".crab",
+        ".krab",
+        ".rebl",
+        ".sexy",
+        ".prt"
+      ],
+      "noteNames": [
+        "*-DECRYPT*.txt",
+        "*-DECRYPT*.html",
+        "GandCrabDecrypt.txt"
+      ],
+      "noteMarkers": [
+        "gandcrab",
+        "gdcb",
+        "decrypt my files"
+      ],
+      "algorithm": "Salsa20/ChaCha20 + RSA-2048（v1 有从公钥恢复私钥的漏洞）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Bitdefender GandCrab Decryptor（No More Ransom 分发）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "v1–v5.1 全部可由 Bitdefender 免费解密器还原（含 2019 年执法取得的主密钥）。"
+    },
+    {
+      "id": "wannacry",
+      "name": "WannaCry",
+      "aliases": [
+        "WannaCry",
+        "WanaCrypt0r",
+        "WCry",
+        "WannaCrypt"
+      ],
+      "firstSeen": "2017-05",
+      "extensions": [
+        ".wncry",
+        ".wncryt"
+      ],
+      "noteNames": [
+        "@Please_Read_Me@.txt",
+        "@WanaDecryptor@.exe.lnk",
+        "00000000.eky"
+      ],
+      "noteMarkers": [
+        "wanacrypt0r",
+        "oops, your files have been encrypted"
+      ],
+      "algorithm": "AES-128-CBC 加密文件 + RSA-2048 加密 AES 密钥（每受害者一对）；密钥仅存内存，无 C2 无法获取",
+      "status": "partial",
+      "engine": "external",
+      "tool": "WanaKiwi（Windows 7/2008 内存私钥恢复）",
+      "url": "https://github.com/gentilkiwi/wanakiwi",
+      "notes": "Windows 7/Server 2008 上若未重启，可用 WanaKiwi 从内存（CryptGenRandom 状态）恢复素数分解；Windows 10/2012 后无解。也可用 key-search 引擎在内存转储中扫描 AES 密钥。"
+    },
+    {
+      "id": "locky",
+      "name": "Locky",
+      "aliases": [
+        "Locky",
+        "Zepto",
+        "Odin",
+        "Thor",
+        "Aesir",
+        "Diablo6",
+        "Lukitus"
+      ],
+      "firstSeen": "2016-02",
+      "extensions": [
+        ".locky",
+        ".zepto",
+        ".odin",
+        ".thor",
+        ".aesir",
+        ".zzzzz",
+        ".osiris",
+        ".diablo6",
+        ".lukitus",
+        ".ykcol",
+        ".asasin"
+      ],
+      "noteNames": [
+        "_Locky_recover_instructions.txt",
+        "_HELP_instructions.html",
+        "!_Locky_recover_instructions.txt"
+      ],
+      "noteMarkers": [
+        "locky",
+        "recover_instructions"
+      ],
+      "algorithm": "AES-128 + RSA-2048（部分变体为 RC4 + RSA）",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器（关注 No More Ransom）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "算法无公开弱点；仅有少量旧变体/执法查获密钥的场景可解。若主机未重启可尝试 key-search 引擎扫描内存中的 AES 会话密钥。"
+    },
+    {
+      "id": "ryuk",
+      "name": "Ryuk",
+      "aliases": [
+        "Ryuk",
+        "RyukReadMe"
+      ],
+      "firstSeen": "2018-08",
+      "extensions": [
+        ".ryk",
+        ".ryuk"
+      ],
+      "noteNames": [
+        "RyukReadMe.txt",
+        "RyukReadMe.html"
+      ],
+      "noteMarkers": [
+        "ryuk",
+        "balaclava",
+        "contact us via email"
+      ],
+      "algorithm": "AES-256 + RSA-4096 混合加密",
+      "status": "key",
+      "engine": "external",
+      "tool": "无公开解密器（部分变体密钥被查获）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "由 TrickBot 投递的高价值目标勒索；无公开通用解法。"
+    },
+    {
+      "id": "conti",
+      "name": "Conti",
+      "aliases": [
+        "Conti",
+        "Conti Ransomware"
+      ],
+      "firstSeen": "2020-02",
+      "extensions": [
+        ".conti"
+      ],
+      "noteNames": [
+        "CONTI_README.txt",
+        "readme.txt"
+      ],
+      "noteMarkers": [
+        "conti",
+        "all of your files are encrypted",
+        "conti_news"
+      ],
+      "algorithm": "AES-256-GCM/ChaCha20 + RSA-4096，间歇加速加密",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器（2021 起部分密钥泄露）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2022 年组织内讧曾泄露源码与部分密钥，关注 No More Ransom 与 ID Ransomware 的变体支持。"
+    },
+    {
+      "id": "revil-sodinokibi",
+      "name": "REvil / Sodinokibi",
+      "aliases": [
+        "REvil",
+        "Sodinokibi",
+        "Sodinokibi",
+        "GandCrab 继承者"
+      ],
+      "firstSeen": "2019-04",
+      "extensions": [
+        ".sodinokibi",
+        ".revil"
+      ],
+      "noteNames": [
+        "*-readme.txt",
+        "*-readme.html",
+        "*-decrypt.txt"
+      ],
+      "noteMarkers": [
+        "sodinokibi",
+        "revil",
+        "qtox"
+      ],
+      "algorithm": "Salsa20/ChaCha20 + Curve25519 + 256 位 AES，RaaS 模式",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（部分主密钥已公开）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "扩展名常为随机 6–10 位字符；2021 年 Kaseya 事件曾出现可获得万能解密密钥的窗口，部分变体已有公开解密工具。"
+    },
+    {
+      "id": "lockbit",
+      "name": "LockBit",
+      "aliases": [
+        "LockBit",
+        "LockBit 2.0",
+        "LockBit 3.0",
+        "LockBit Black",
+        "ABCD"
+      ],
+      "firstSeen": "2019-09",
+      "extensions": [
+        ".lockbit",
+        ".lockbit3",
+        ".abcd"
+      ],
+      "noteNames": [
+        "Restore-My-Files.txt",
+        "*-Restore-My-Files.txt"
+      ],
+      "noteMarkers": [
+        "lockbit",
+        "your system is locked"
+      ],
+      "algorithm": "AES + ChaCha20 + RSA-2048/4096，间歇加密（部分变体）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "无通用解密器；2024 年“Operation Cronos”查获服务器后有执法工具面向特定受害者",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2022 年 LockBit 3.0 构建器泄露；2024 年执法查获密钥仅通过执法机构向特定受害者提供。"
+    },
+    {
+      "id": "blackcat-alphv",
+      "name": "BlackCat / ALPHV",
+      "aliases": [
+        "BlackCat",
+        "ALPHV",
+        "Noberus"
+      ],
+      "firstSeen": "2021-11",
+      "extensions": [
+        ".alphv",
+        ".blackcat"
+      ],
+      "noteNames": [
+        "RECOVER-*-FILES.txt"
+      ],
+      "noteMarkers": [
+        "alphv",
+        "blackcat",
+        "recover-your-files"
+      ],
+      "algorithm": "AES-256 + ChaCha20 + RSA/ECC 混合，Rust 编写，支持间歇加密",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器（有 FBI 提供的个别受害者密钥）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2023 年 FBI 曾取得部分密钥；2024 年退场期间密钥归属不明。"
+    },
+    {
+      "id": "hive",
+      "name": "Hive",
+      "aliases": [
+        "Hive",
+        "Hive Ransomware"
+      ],
+      "firstSeen": "2021-06",
+      "extensions": [
+        ".hive"
+      ],
+      "noteNames": [
+        "HOW_TO_DECRYPT.txt"
+      ],
+      "noteMarkers": [
+        "hive",
+        "how_to_decrypt",
+        "your network has been compromised"
+      ],
+      "algorithm": "AES-256-CBC + RSA-2048，ChaCha20 变体",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Avast Hive Decryptor / No More Ransom",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "2023 年 1 月 FBI 渗透 Hive 服务器并公开主密钥，随后出现免费解密器（覆盖部分变体，以工具页面为准）。"
+    },
+    {
+      "id": "darkside",
+      "name": "DarkSide",
+      "aliases": [
+        "DarkSide",
+        "DarkSide 2.0"
+      ],
+      "firstSeen": "2020-08",
+      "extensions": [
+        ".darkside"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-README.txt"
+      ],
+      "noteMarkers": [
+        "darkside",
+        "darkside_news",
+        "colonel"
+      ],
+      "algorithm": "ChaCha20 + RSA-1024/2048（每文件独立密钥）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2021 年 5 月退出后部分主密钥被公开，部分变体可解。"
+    },
+    {
+      "id": "babuk",
+      "name": "Babuk",
+      "aliases": [
+        "Babuk",
+        "BabukLocker",
+        "Babyk"
+      ],
+      "firstSeen": "2021-01",
+      "extensions": [
+        ".babuk",
+        ".babyk"
+      ],
+      "noteNames": [
+        "HOW_TO_RECOVER_YOUR_DATA.txt"
+      ],
+      "noteMarkers": [
+        "babuk",
+        "how_to_recover"
+      ],
+      "algorithm": "ChaCha20 + ECDH (Curve25519) + AES，源码泄露后变体众多",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2021 年源码泄露催生大量 Babuk 系变体（含 ESXi 版本）；少数变体有公开解密器。"
+    },
+    {
+      "id": "clop",
+      "name": "Clop",
+      "aliases": [
+        "Clop",
+        "Cl0p"
+      ],
+      "firstSeen": "2019-02",
+      "extensions": [
+        ".clop",
+        ".ciop"
+      ],
+      "noteNames": [
+        "ClopReadMe.txt"
+      ],
+      "noteMarkers": [
+        "clop",
+        "clopreadme"
+      ],
+      "algorithm": "AES-256 + RSA-2048（早期 RC4 + RSA），近年使用“泄漏即勒索”与间歇加密",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（部分旧变体有解密器）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2023 年 MOVEit 等事件为数据窃取型勒索；文件解密能力仅限部分旧变体。"
+    },
+    {
+      "id": "crysis-dharma",
+      "name": "CrySiS / Dharma",
+      "aliases": [
+        "CrySiS",
+        "Dharma",
+        "Dharma Ransomware",
+        "Hades"
+      ],
+      "firstSeen": "2016-11",
+      "extensions": [
+        ".dharma",
+        ".onion",
+        ".wallet",
+        ".cesar",
+        ".id"
+      ],
+      "noteNames": [
+        "FILES_ENCRYPTED.txt",
+        "README.txt",
+        "INFO.txt"
+      ],
+      "noteMarkers": [
+        "dharma",
+        "files encrypted",
+        "crisis"
+      ],
+      "algorithm": "AES-256-CBC + ECC（secp256k1）/RSA-1024；每文件随机密钥",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Kaspersky RakhniDecryptor / No More Ransom（旧变体）",
+      "url": "https://noransom.kaspersky.com/",
+      "notes": "扩展名格式常见为 原文件名.id-XXXXXXXX.[邮箱].dharma；旧版（2016–2017）密钥泄露后有免费解密器，新版无解。"
+    },
+    {
+      "id": "phobos",
+      "name": "Phobos",
+      "aliases": [
+        "Phobos",
+        "EKING",
+        "Eight",
+        "Elbie",
+        "Devos"
+      ],
+      "firstSeen": "2018-12",
+      "extensions": [
+        ".phobos",
+        ".eking",
+        ".eight",
+        ".elbie",
+        ".devos"
+      ],
+      "noteNames": [
+        "info.txt",
+        "info.hta"
+      ],
+      "noteMarkers": [
+        "phobos",
+        "all your files have been encrypted"
+      ],
+      "algorithm": "AES-256 + RSA-2048（源自 Dharma 源码）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（部分变体）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "变体极多（通过邮件传播，扩展名与联系人随机）；偶有密钥泄露变体可解。"
+    },
+    {
+      "id": "ctb-locker",
+      "name": "CTB-Locker",
+      "aliases": [
+        "CTB-Locker",
+        "Critroni",
+        "Curve-Tor-Bitcoin Locker"
+      ],
+      "firstSeen": "2014-08",
+      "extensions": [
+        ".ctb",
+        ".ctbl",
+        ".ctb2"
+      ],
+      "noteNames": [
+        "Decrypt All Files.txt",
+        "Decrypt All Files.hta"
+      ],
+      "noteMarkers": [
+        "ctb-locker",
+        "decrypt all files",
+        "your personal decryption code"
+      ],
+      "algorithm": "ECC + AES-256，早期使用 Curve25519 ECDH",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（部分旧变体解密器）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "作者 2017 年突然停止运营并流出部分密钥，存在针对旧变体的解密工具。"
+    },
+    {
+      "id": "cryptolocker",
+      "name": "CryptoLocker",
+      "aliases": [
+        "CryptoLocker",
+        "Cryptolocker"
+      ],
+      "firstSeen": "2013-09",
+      "extensions": [
+        ".encrypted"
+      ],
+      "noteNames": [
+        "DECRYPT_INSTRUCTIONS.html",
+        "DECRYPT_INSTRUCTIONS.txt",
+        "HOW_TO_DECRYPT.txt"
+      ],
+      "noteMarkers": [
+        "cryptolocker"
+      ],
+      "algorithm": "RSA-2048 + AES-256；私钥保存在 Gameover ZeuS 的服务器",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Decrypt CryptoLocker（已停止分发）/ No More Ransom",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2014 年“Tovar”行动查获私钥后曾提供在线解密；私钥数据库已关闭，目前基本无法解密。"
+    },
+    {
+      "id": "cryptowall",
+      "name": "CryptoWall",
+      "aliases": [
+        "CryptoWall",
+        "CryptoWall 2.0",
+        "CryptoWall 3.0",
+        "CryptoWall 4.0"
+      ],
+      "firstSeen": "2014-01",
+      "extensions": [
+        ".encrypted",
+        ".ccc",
+        ".crypt"
+      ],
+      "noteNames": [
+        "_DECRYPT_instructions.txt",
+        "_DECRYPT_instructions.html",
+        "HELP_DECRYPT_YOUR_FILES.txt"
+      ],
+      "noteMarkers": [
+        "cryptowall",
+        "_decrypt_instructions"
+      ],
+      "algorithm": "RSA-2048 + AES-256，每文件密钥由主私钥保护",
+      "status": "key",
+      "engine": "external",
+      "tool": "无公开解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "开发者在 2015 年“Tovar”行动中被捕，但私钥未公开，无通用解密方案。"
+    },
+    {
+      "id": "cryptxxx",
+      "name": "CryptXXX",
+      "aliases": [
+        "CryptXXX",
+        "UltraCrypter"
+      ],
+      "firstSeen": "2016-03",
+      "extensions": [
+        ".crypt",
+        ".xxx"
+      ],
+      "noteNames": [
+        "README.txt",
+        "README.html",
+        "RECOVERY.txt"
+      ],
+      "noteMarkers": [
+        "cryptxxx",
+        "ultracrypter"
+      ],
+      "algorithm": "RSA-4096 + AES，v1–v3 存在实现缺陷",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Kaspersky RannohDecryptor / No More Ransom（旧版本）",
+      "url": "https://noransom.kaspersky.com/",
+      "notes": "2016 年 Kaspersky 发布过针对 CryptXXX v1–v3 的解密器；后续版本无解。"
+    },
+    {
+      "id": "cerber",
+      "name": "Cerber",
+      "aliases": [
+        "Cerber",
+        "Cerber3"
+      ],
+      "firstSeen": "2016-02",
+      "extensions": [
+        ".cerber",
+        ".cerber2",
+        ".cerber3"
+      ],
+      "noteNames": [
+        "# DECRYPT MY FILES #.txt",
+        "# DECRYPT MY FILES #.html",
+        "DECRYPT MY FILES.txt"
+      ],
+      "noteMarkers": [
+        "cerber",
+        "decrypt my files"
+      ],
+      "algorithm": "RSA-2048 + AES-256，RaaS 模式；v4+ 使用 ECC",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（旧变体）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "v1–v3 有公开解密器（Trend Micro 等）；v4 以后无解。"
+    },
+    {
+      "id": "petya",
+      "name": "Petya / GoldenEye",
+      "aliases": [
+        "Petya",
+        "GoldenEye",
+        "PetrWrap"
+      ],
+      "firstSeen": "2016-03",
+      "extensions": [],
+      "noteNames": [
+        "README.txt",
+        "DECRYPT_INSTRUCTIONS.txt"
+      ],
+      "noteMarkers": [
+        "petya",
+        "your files are now encrypted",
+        "send the bitcoin"
+      ],
+      "algorithm": "改写 MBR，用 Salsa20 加密整个磁盘扇区；启动时显示勒索界面并要求 32 位密码",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Petya 密码解密（No More Ransom / GoldenEye 解密器）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "原版 Petya 界面给出的 32 位“personal code”即为解密密码（GoldenEye 有公开解密器）；不要重装系统，先做磁盘镜像。"
+    },
+    {
+      "id": "notpetya",
+      "name": "NotPetya",
+      "aliases": [
+        "NotPetya",
+        "ExPetr",
+        "Petrwrap",
+        "Petya.A"
+      ],
+      "firstSeen": "2017-06",
+      "extensions": [],
+      "noteNames": [
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "oops",
+        "send the bitcoin",
+        "petya"
+      ],
+      "algorithm": "伪造 Petya：Salsa20 加密 MFT，随机生成主密钥后立即擦除",
+      "status": "none",
+      "engine": "none",
+      "tool": "无解",
+      "url": "https://id-ransomware.malwarehunterteam.com/",
+      "notes": "主密钥被覆盖，密码学上不可逆；只能重建系统并依赖离线备份。"
+    },
+    {
+      "id": "badrabbit",
+      "name": "Bad Rabbit",
+      "aliases": [
+        "Bad Rabbit",
+        "BadRabbit"
+      ],
+      "firstSeen": "2017-10",
+      "extensions": [
+        ".encrypted"
+      ],
+      "noteNames": [
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "bad rabbit",
+        "notpetya",
+        "badrabbit"
+      ],
+      "algorithm": "DiskCryptor（开源）+ AES 全盘加密，Mimikatz 横向移动",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Bad Rabbit 解密器（第三方，需要勒索密码或保存的恢复信息）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "勒索界面上的代码可解密但无法撤销加密；攻击者后来放出过部分密钥。"
+    },
+    {
+      "id": "samsam",
+      "name": "SamSam",
+      "aliases": [
+        "SamSam",
+        "Samsam",
+        "MSIL"
+      ],
+      "firstSeen": "2016-01",
+      "extensions": [
+        ".samsam",
+        ".sam",
+        ".sts"
+      ],
+      "noteNames": [
+        "README.txt",
+        "README.txt.html",
+        "HELP.txt"
+      ],
+      "noteMarkers": [
+        "samsam",
+        "all files on your network are encrypted"
+      ],
+      "algorithm": "RSA-2048 + AES-256（每受害者密钥由攻击者服务器生成）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（2018 年两名伊朗籍攻击者被起诉，部分密钥被查获）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "针对医疗与政府的定向勒索；仅有被执法查获密钥的受害者可解。"
+    },
+    {
+      "id": "megacortex",
+      "name": "MegaCortex",
+      "aliases": [
+        "MegaCortex",
+        "MEGACORTEX"
+      ],
+      "firstSeen": "2019-01",
+      "extensions": [
+        ".megacortex"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-README.txt"
+      ],
+      "noteMarkers": [
+        "megacortex",
+        "all of your files have been encrypted"
+      ],
+      "algorithm": "AES + RSA-2048，后期变体带 Cobalt Strike 横向移动",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Bitdefender MegaCortex Decryptor（No More Ransom）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2022 年 Bitdefender 发布免费解密器（需要从受感染内存中提取密钥文件），并曾与执法机构合作。"
+    },
+    {
+      "id": "netwalker",
+      "name": "NetWalker",
+      "aliases": [
+        "NetWalker",
+        "Mailto",
+        "Kasseika"
+      ],
+      "firstSeen": "2019-08",
+      "extensions": [],
+      "noteNames": [
+        "*-Readme.txt",
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "netwalker",
+        "mailto"
+      ],
+      "algorithm": "RSA-2048 + AES-256；加载器漏洞曾可被利用获取密钥",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（部分加载器变体可解）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2020 年一名加拿大籍成员被捕且服务器被查获，部分受害者获得密钥。"
+    },
+    {
+      "id": "egregor",
+      "name": "Egregor",
+      "aliases": [
+        "Egregor",
+        "Maze 继任者"
+      ],
+      "firstSeen": "2020-09",
+      "extensions": [
+        ".egregor"
+      ],
+      "noteNames": [
+        "RECOVER-FILES.txt",
+        "*-RECOVER-*-FILES.txt"
+      ],
+      "noteMarkers": [
+        "egregor"
+      ],
+      "algorithm": "ChaCha20/RSA-2048 + AES，RaaS（源自 Maze 源码）",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2021 年多名成员被捕；仅在查获特定密钥时才有解密可能。"
+    },
+    {
+      "id": "ragnar-locker",
+      "name": "Ragnar Locker",
+      "aliases": [
+        "Ragnar Locker",
+        "RagnarLocker",
+        "Ragnarok"
+      ],
+      "firstSeen": "2019-12",
+      "extensions": [
+        ".ragnar",
+        ".ragnarok"
+      ],
+      "noteNames": [
+        "RAGNAR_README.txt",
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "ragnar",
+        "ragnar_locker"
+      ],
+      "algorithm": "RSA-2048 + AES-256 + Salsa20，运行在虚拟机中加密主机文件",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器（2023 年被执法查封基础设施）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2023 年欧洲执法行动查封其暗网页面，但未公开通用密钥。"
+    },
+    {
+      "id": "avaddon",
+      "name": "Avaddon",
+      "aliases": [
+        "Avaddon",
+        "avdn"
+      ],
+      "firstSeen": "2019-06",
+      "extensions": [
+        ".avdn"
+      ],
+      "noteNames": [
+        "*-readme.txt",
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "avaddon",
+        "avdn"
+      ],
+      "algorithm": "AES-256 + RSA-2048，带 DDoS 勒索",
+      "status": "free",
+      "engine": "external",
+      "tool": "Avaddon 解密器（Emsisoft / No More Ransom）",
+      "url": "https://www.emsisoft.com/en/ransomware-decryption-tools/",
+      "notes": "2021 年 6 月组织关闭并公开 2932 个解密密钥，Emsisoft 发布免费解密器。"
+    },
+    {
+      "id": "ekans-snake",
+      "name": "EKANS / Snake",
+      "aliases": [
+        "EKANS",
+        "Snake",
+        "Snake Ransomware"
+      ],
+      "firstSeen": "2020-01",
+      "extensions": [
+        ".ekans"
+      ],
+      "noteNames": [
+        "Fix-Your-Files.txt",
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "ekans",
+        "snake",
+        "fix-your-files"
+      ],
+      "algorithm": "RSA + AES，针对工控/OT 网络，加密前先停止进程",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Bitdefender EKANS/Snake 解密器（No More Ransom）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "Bitdefender 于 2020 年发布免费解密器；新版变体可能不适用。"
+    },
+    {
+      "id": "nefilim",
+      "name": "Nefilim",
+      "aliases": [
+        "Nefilim",
+        "Nemty 继任者"
+      ],
+      "firstSeen": "2020-03",
+      "extensions": [
+        ".nefilim",
+        ".NEFILIM"
+      ],
+      "noteNames": [
+        "NEFILIM_README.txt",
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "nefilim"
+      ],
+      "algorithm": "AES-256 + RSA-2048，双重勒索（先窃取再加密）",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2021 年停止活动，未公开密钥。"
+    },
+    {
+      "id": "play",
+      "name": "Play",
+      "aliases": [
+        "Play",
+        "PlayCrypt"
+      ],
+      "firstSeen": "2022-06",
+      "extensions": [
+        ".play"
+      ],
+      "noteNames": [
+        "README.txt",
+        "ReadMe.txt"
+      ],
+      "noteMarkers": [
+        "play ransomware",
+        "playcrypt"
+      ],
+      "algorithm": "AES-256 + RSA-2048，间歇加密",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2023 年有少量利用漏洞产生的解密窗口；通用方案暂无。"
+    },
+    {
+      "id": "akira",
+      "name": "Akira",
+      "aliases": [
+        "Akira",
+        "AkiraRansom"
+      ],
+      "firstSeen": "2023-03",
+      "extensions": [
+        ".akira"
+      ],
+      "noteNames": [
+        "akira_readme.txt",
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "akira",
+        "akira_readme"
+      ],
+      "algorithm": "ChaCha20 + RSA-4096（Linux 变体用 Curve25519），间歇加密",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Avast Akira 解密器（仅旧变体）/ No More Ransom",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "2023 年 Avast 发布过针对早期 Akira 变体（存有密钥的旧版本）的免费解密器；2024 后变体无解。"
+    },
+    {
+      "id": "blackbasta",
+      "name": "Black Basta",
+      "aliases": [
+        "BlackBasta",
+        "Black Basta"
+      ],
+      "firstSeen": "2022-04",
+      "extensions": [
+        ".basta"
+      ],
+      "noteNames": [
+        "readme.txt",
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "blackbasta",
+        "black basta",
+        "basta"
+      ],
+      "algorithm": "ChaCha20 + RSA-4096 + Curve25519，间歇加密",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "源自 Conti 成员；2025 年有内部聊天记录泄露，可能带来新的密钥线索。"
+    },
+    {
+      "id": "rhysida",
+      "name": "Rhysida",
+      "aliases": [
+        "Rhysida"
+      ],
+      "firstSeen": "2023-05",
+      "extensions": [
+        ".rhysida"
+      ],
+      "noteNames": [
+        "CriticalBreachDetected.pdf",
+        "ReadMe.txt"
+      ],
+      "noteMarkers": [
+        "rhysida",
+        "criticalbreachdetected"
+      ],
+      "algorithm": "ChaCha20 + RSA-4096，间歇加密，Rust 编写",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "勒索信为 CriticalBreachDetected.pdf；2024 年有厂商发布针对特定密钥泄露事件的解密器。"
+    },
+    {
+      "id": "qilin",
+      "name": "Qilin",
+      "aliases": [
+        "Qilin",
+        "Agenda",
+        "Qilin.B"
+      ],
+      "firstSeen": "2022-08",
+      "extensions": [
+        ".qilin",
+        ".agenda"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "qilin",
+        "agenda"
+      ],
+      "algorithm": "AES-256-GCM + ChaCha20 + Curve25519（Rust），间歇加密",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2024 年出现针对 VMware ESXi 的 Linux 变体；无公开解密方案。"
+    },
+    {
+      "id": "ransomhub",
+      "name": "RansomHub",
+      "aliases": [
+        "RansomHub",
+        "Beta85"
+      ],
+      "firstSeen": "2024-02",
+      "extensions": [
+        ".ransomhub"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "ransomhub"
+      ],
+      "algorithm": "AES-256 + Curve25519/X25519 + ChaCha20，间歇加密，RaaS",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2024 年最大 RaaS 之一（继 LockBit/BlackCat 之后）；无公开弱点。"
+    },
+    {
+      "id": "medusa",
+      "name": "Medusa",
+      "aliases": [
+        "Medusa",
+        "MedusaLocker",
+        "Medusa Locker"
+      ],
+      "firstSeen": "2020-07",
+      "extensions": [
+        ".medusa",
+        ".medusalocker"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "medusa",
+        "medusalocker"
+      ],
+      "algorithm": "AES-256 + RSA-2048/4096，间歇加密，双重勒索",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "MedusaLocker 与 Medusa 是两个不同家族，扩展名与勒索信版本均需核对。"
+    },
+    {
+      "id": "hunters-international",
+      "name": "Hunters International",
+      "aliases": [
+        "Hunters International",
+        "Hive 继承者"
+      ],
+      "firstSeen": "2023-10",
+      "extensions": [
+        ".hunters"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "hunters international",
+        "hunters"
+      ],
+      "algorithm": "与 Hive 同源的代码库（AES + RSA），间歇加密",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（旧变体可能兼容 Hive 解密器）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2024 年宣布“转型”提供免费解密器（带条件），可关注其公开声明与 No More Ransom 更新。"
+    },
+    {
+      "id": "blackbyte",
+      "name": "BlackByte",
+      "aliases": [
+        "BlackByte",
+        "BlackByte 2.0"
+      ],
+      "firstSeen": "2021-07",
+      "extensions": [
+        ".blackbyte"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "blackbyte"
+      ],
+      "algorithm": "AES-256 + RSA-2048/4096，间歇加密",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（部分变体）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2022 年 FBI 发布过包含 AES 密钥的解密工具（仅限当时变体）；后续变体无解。"
+    },
+    {
+      "id": "bianlian",
+      "name": "BianLian",
+      "aliases": [
+        "BianLian",
+        "Bianlian"
+      ],
+      "firstSeen": "2022-07",
+      "extensions": [
+        ".bianlian"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "bianlian"
+      ],
+      "algorithm": "早期 Go 版本用 AES + RSA（密钥加密在文件尾部）；2023 起转为纯数据窃取",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Avast BianLian 解密器（旧 Go 版本）/ No More Ransom",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "Avast 于 2023 年发布针对早期 BianLian 变体的免费解密器。"
+    },
+    {
+      "id": "blackmatter",
+      "name": "BlackMatter",
+      "aliases": [
+        "BlackMatter",
+        "DarkSide 继任者"
+      ],
+      "firstSeen": "2021-07",
+      "extensions": [
+        ".blackmatter",
+        ".bm"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-README.txt"
+      ],
+      "noteMarkers": [
+        "blackmatter",
+        "dark side"
+      ],
+      "algorithm": "AES/ChaCha20 + RSA-1024/2048（继承 DarkSide）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（部分旧密钥可解）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2021 年 11 月停止运营；有研究指出其加密实现存在可被利用的缺陷，部分场景可解。"
+    },
+    {
+      "id": "doppelpaymer",
+      "name": "DoppelPaymer",
+      "aliases": [
+        "DoppelPaymer",
+        "DoppelPaymer 2.0"
+      ],
+      "firstSeen": "2019-06",
+      "extensions": [
+        ".dppaymer",
+        ".doppelpaymer"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-README.txt"
+      ],
+      "noteMarkers": [
+        "doppelpaymer",
+        "doppel"
+      ],
+      "algorithm": "AES + RSA-2048，源自 BitPaymer/Dridex",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器（2021 年成员被捕）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2021 年欧洲多国逮捕其成员；无通用解密方案。"
+    },
+    {
+      "id": "bitpaymer",
+      "name": "BitPaymer",
+      "aliases": [
+        "BitPaymer",
+        "FriedEx"
+      ],
+      "firstSeen": "2017-07",
+      "extensions": [
+        ".locked"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-README.txt"
+      ],
+      "noteMarkers": [
+        "bitpaymer",
+        "friedex"
+      ],
+      "algorithm": "AES + RSA-2048，Dridex 团伙运营",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "主要针对医疗、教育和政府；无公开密钥。"
+    },
+    {
+      "id": "samap",
+      "name": "Mallox / TargetCompany",
+      "aliases": [
+        "Mallox",
+        "TargetCompany",
+        "Xollam",
+        "Fargo"
+      ],
+      "firstSeen": "2021-05",
+      "extensions": [
+        ".mallox",
+        ".xollam",
+        ".prists",
+        ".target"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt",
+        "HOW TO RESTORE.txt"
+      ],
+      "noteMarkers": [
+        "mallox",
+        "targetcompany",
+        "xollam"
+      ],
+      "algorithm": "AES + Curve25519/RSA，多平台变体（Windows/Linux/ESXi）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（个别变体有解密器）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2024 年有研究者发布过针对部分变体的解密工具，以 No More Ransom 列表为准。"
+    },
+    {
+      "id": "hidden-tear",
+      "name": "HiddenTear（开源家族）",
+      "aliases": [
+        "HiddenTear",
+        "Hidden Tear",
+        "open-source ransomware"
+      ],
+      "firstSeen": "2015-08",
+      "extensions": [
+        ".locked",
+        ".enc",
+        ".encrypted",
+        ".kryp"
+      ],
+      "noteNames": [
+        "README.txt",
+        "ReadMe.txt",
+        "HOW TO DECRYPT.txt"
+      ],
+      "noteMarkers": [
+        "hiddentear",
+        "hidden tear"
+      ],
+      "algorithm": "开源 AES-256-CBC 实现；原始版本密钥由 MD5(口令) 生成，变体常把密钥写在文件尾部或使用固定口令",
+      "status": "partial",
+      "engine": "aes-key",
+      "tool": "OpenUnlocker AES 引擎（需已知/恢复到的密钥）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "GitHub 上有大量二次开发变种。常见流程：从样本/内存中找到口令或 32 字节密钥，用 aes-key 引擎（尝试 keyDerivation=md5/raw，ivSource=prefix/zeros）批量解密。"
+    },
+    {
+      "id": "jigsaw",
+      "name": "Jigsaw",
+      "aliases": [
+        "Jigsaw",
+        "BitcoinBlackmailer",
+        "Jigsaw 2.0"
+      ],
+      "firstSeen": "2016-04",
+      "extensions": [
+        ".fun",
+        ".payms",
+        ".jigsaw",
+        ".btc",
+        ".killexe"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*.hta",
+        "README.html"
+      ],
+      "noteMarkers": [
+        "jigsaw",
+        "bitcoin blackmailer"
+      ],
+      "algorithm": "AES-CBC（每文件随机 IV，密钥在加密后删除，但可从内存/工具恢复）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Avast Jigsaw Decryptor",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "Avast 提供 Jigsaw 免费解密器；部分变体会分阶段删除文件，应尽快断网并做镜像。"
+    },
+    {
+      "id": "alcatraz",
+      "name": "Alcatraz Locker",
+      "aliases": [
+        "Alcatraz",
+        "Alcatraz Locker"
+      ],
+      "firstSeen": "2016-12",
+      "extensions": [
+        ".alcatraz"
+      ],
+      "noteNames": [
+        "README.txt",
+        "HOW_TO_DECRYPT.txt"
+      ],
+      "noteMarkers": [
+        "alcatraz"
+      ],
+      "algorithm": "AES-256-CBC（密钥经简单混淆后硬编码在样本中）",
+      "status": "free",
+      "engine": "aes-key",
+      "tool": "Avast Alcatraz 解密器 / OpenUnlocker AES 引擎",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "密钥来自样本中的固定明文字符串经简单变换，Avast 有现成解密器；也可把提取的密钥喂给 aes-key。"
+    },
+    {
+      "id": "stampado",
+      "name": "Stampado",
+      "aliases": [
+        "Stampado",
+        "Limbong"
+      ],
+      "firstSeen": "2016-07",
+      "extensions": [
+        ".locked"
+      ],
+      "noteNames": [
+        "README.txt",
+        "HOW TO DECRYPT.txt"
+      ],
+      "noteMarkers": [
+        "stampado"
+      ],
+      "algorithm": "AES-CBC + 固定/弱密钥",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Avast / No More Ransom 检索",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "廉价勒索（约 50 美元），存在免费解密工具。"
+    },
+    {
+      "id": "apocalypse",
+      "name": "Apocalypse",
+      "aliases": [
+        "Apocalypse",
+        "Project Apocalypse"
+      ],
+      "firstSeen": "2016-06",
+      "extensions": [
+        ".encrypted",
+        ".fuck"
+      ],
+      "noteNames": [
+        "How to decrypt your files.txt",
+        "How to decrypt your files.html"
+      ],
+      "noteMarkers": [
+        "apocalypse"
+      ],
+      "algorithm": "AES-256-CBC + RSA，源自 HiddenTear 改写",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Avast Apocalypse Decryptor",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "Avast 于 2016 年发布过免费解密器；2017 年新版变体已修复漏洞，需核对版本。"
+    },
+    {
+      "id": "amnesia",
+      "name": "Amnesia",
+      "aliases": [
+        "Amnesia",
+        "Amnesia2"
+      ],
+      "firstSeen": "2016-04",
+      "extensions": [
+        ".amnesia",
+        ".cln"
+      ],
+      "noteNames": [
+        "README.txt",
+        "HOW TO DECRYPT YOUR FILES.txt"
+      ],
+      "noteMarkers": [
+        "amnesia"
+      ],
+      "algorithm": "AES-CBC（v1 存在沙箱检测漏洞：检测到虚拟机则不加密）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Emsisoft Decryptor for Amnesia / Amnesia2",
+      "url": "https://www.emsisoft.com/en/ransomware-decryption-tools/",
+      "notes": "Emsisoft 提供免费解密器（Amnesia 与 Amnesia2）。"
+    },
+    {
+      "id": "hydracrypt",
+      "name": "HydraCrypt",
+      "aliases": [
+        "HydraCrypt",
+        "UmbreCrypt"
+      ],
+      "firstSeen": "2015-08",
+      "extensions": [
+        ".hydracrypt",
+        ".umbrecrypt"
+      ],
+      "noteNames": [
+        "README.txt",
+        "HOW TO DECRYPT.txt"
+      ],
+      "noteMarkers": [
+        "hydracrypt",
+        "umbrecrypt"
+      ],
+      "algorithm": "AES-256-CBC（与 TeslaCrypt v1 同源，密钥在内存中可恢复）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Avast HydraCrypt/UmbreCrypt 解密器",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "Avast 提供免费解密器。"
+    },
+    {
+      "id": "troldesh-shade",
+      "name": "Troldesh / Shade",
+      "aliases": [
+        "Troldesh",
+        "Shade",
+        "Encoder.858"
+      ],
+      "firstSeen": "2014-10",
+      "extensions": [
+        ".shade",
+        ".xtbl",
+        ".troy",
+        ".coded",
+        ".enc"
+      ],
+      "noteNames": [
+        "README.txt",
+        "README1.txt",
+        "encrypted_files.txt"
+      ],
+      "noteMarkers": [
+        "troldesh",
+        "shade",
+        "encrypted_files"
+      ],
+      "algorithm": "RSA-2048（后升 4096）+ AES-256，2019 年后版本改为非对称 + 随机扩展名",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Kaspersky ShadeDecryptor / No More Ransom",
+      "url": "https://noransom.kaspersky.com/",
+      "notes": "2020 年作者停止分发并移交约 50 万个已用密钥的数据库，旧变体可用 Kaspersky 解密器（需联网获取密钥）。"
+    },
+    {
+      "id": "rakhni",
+      "name": "Rakhni",
+      "aliases": [
+        "Rakhni",
+        "RakhniDecryptor"
+      ],
+      "firstSeen": "2013-10",
+      "extensions": [
+        ".troll",
+        ".encrypted",
+        ".rakhni"
+      ],
+      "noteNames": [
+        "README.txt",
+        "DECRYPT_INSTRUCTIONS.txt"
+      ],
+      "noteMarkers": [
+        "rakhni"
+      ],
+      "algorithm": "RSA + AES（多版本）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Kaspersky RakhniDecryptor",
+      "url": "https://noransom.kaspersky.com/",
+      "notes": "Kaspersky RakhniDecryptor 还覆盖 Rannoh、CryptXXX、Marsjoke、TeslaCrypt 等多个家族的旧版本。"
+    },
+    {
+      "id": "rannoh",
+      "name": "Rannoh",
+      "aliases": [
+        "Rannoh"
+      ],
+      "firstSeen": "2013-01",
+      "extensions": [
+        ".rannoh",
+        ".encrypted"
+      ],
+      "noteNames": [
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "rannoh"
+      ],
+      "algorithm": "RSA-2048 + AES",
+      "status": "free",
+      "engine": "external",
+      "tool": "Kaspersky RannohDecryptor / RakhniDecryptor",
+      "url": "https://noransom.kaspersky.com/",
+      "notes": "Kaspersky 提供免费解密器。"
+    },
+    {
+      "id": "zcrypt",
+      "name": "ZCryptor",
+      "aliases": [
+        "ZCryptor",
+        "ZCrypt"
+      ],
+      "firstSeen": "2016-05",
+      "extensions": [
+        ".zcrypt"
+      ],
+      "noteNames": [
+        "README.txt",
+        "HOW_TO_DECRYPT.txt"
+      ],
+      "noteMarkers": [
+        "zcrypt"
+      ],
+      "algorithm": "AES + RSA（通过可移动驱动器传播）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "有部分变体的公开解密器。"
+    },
+    {
+      "id": "makop",
+      "name": "Makop",
+      "aliases": [
+        "Makop",
+        "Makop Raas"
+      ],
+      "firstSeen": "2020-04",
+      "extensions": [
+        ".makop",
+        ".help"
+      ],
+      "noteNames": [
+        "README.txt",
+        "readme.txt"
+      ],
+      "noteMarkers": [
+        "makop",
+        "makop.help"
+      ],
+      "algorithm": "AES-256 + RSA-2048（ChaCha20 变体）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（部分变体）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "常见扩展名格式为 [原文件名].[文件ID].[邮箱].makop；与其他家族共用邮箱时需仔细核对勒索信。"
+    },
+    {
+      "id": "nemty",
+      "name": "Nemty",
+      "aliases": [
+        "Nemty",
+        "Nemty 2.0"
+      ],
+      "firstSeen": "2019-08",
+      "extensions": [
+        ".nemty"
+      ],
+      "noteNames": [
+        "*-readme.txt",
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "nemty"
+      ],
+      "algorithm": "RSA + AES，RaaS 模式；部分早期版本可解密",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Emsisoft Nemty Decryptor（旧版本）/ No More Ransom",
+      "url": "https://www.emsisoft.com/en/ransomware-decryption-tools/",
+      "notes": "部分旧变体（1.2 及之前）存在公开解密器。"
+    },
+    {
+      "id": "buran",
+      "name": "Buran",
+      "aliases": [
+        "Buran",
+        "Buran Decryptor"
+      ],
+      "firstSeen": "2019-05",
+      "extensions": [
+        ".buran"
+      ],
+      "noteNames": [
+        "*-readme.txt",
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "buran"
+      ],
+      "algorithm": "AES + RSA（源自 VegaLocker）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "有公开的解密器（需样本或密钥）。"
+    },
+    {
+      "id": "chaos",
+      "name": "Chaos",
+      "aliases": [
+        "Chaos",
+        "Chaos Ransomware",
+        "Ryuk 仿冒"
+      ],
+      "firstSeen": "2021-06",
+      "extensions": [
+        ".chaos",
+        ".fuck"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "chaos",
+        "chaos ransomware"
+      ],
+      "algorithm": "ChaCha20 + RSA-4096，.NET 编写，曾仿冒 Ryuk",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2022 年作者被捕，部分密钥被查获；对应版本可解。"
+    },
+    {
+      "id": "synack",
+      "name": "SynAck",
+      "aliases": [
+        "SynAck",
+        "Synack"
+      ],
+      "firstSeen": "2017-10",
+      "extensions": [
+        ".synack"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "synack"
+      ],
+      "algorithm": "AES + RSA；使用 Process Doppelgänging 反杀软",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "无公开密钥。"
+    },
+    {
+      "id": "telecrypt",
+      "name": "Telecrypt",
+      "aliases": [
+        "Telecrypt",
+        "TeleCrypt"
+      ],
+      "firstSeen": "2016-11",
+      "extensions": [
+        ".telecrypt"
+      ],
+      "noteNames": [
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "telecrypt"
+      ],
+      "algorithm": "RC4 密钥由 Telegram Bot API 服务器响应派生，攻击者无法自行解密",
+      "status": "free",
+      "engine": "rc4-key",
+      "tool": "Telecrypt-Decryptor（GitHub 开源）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "RC4 密钥可由受害者从 Telegram API 自行恢复，随后用 rc4-key 引擎或开源解密器还原文件。"
+    },
+    {
+      "id": "magniber",
+      "name": "Magniber",
+      "aliases": [
+        "Magniber",
+        "Magnitude Exploit Kit"
+      ],
+      "firstSeen": "2017-04",
+      "extensions": [],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "magniber",
+        "your files are now encrypted"
+      ],
+      "algorithm": "AES-128/256-CBC + RSA-2048（扩展名随机生成，含 .ms 等）",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "主要针对韩国和中国的 IE/Edge 漏洞用户；扩展名随机，按勒索信与 ID Ransomware 识别。"
+    },
+    {
+      "id": "royal",
+      "name": "Royal",
+      "aliases": [
+        "Royal",
+        "Royal Ransomware",
+        "BlackSuit 前身"
+      ],
+      "firstSeen": "2022-09",
+      "extensions": [
+        ".royal",
+        ".royal2"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "royal",
+        "royal_no_more"
+      ],
+      "algorithm": "AES + RSA/ChaCha20，间歇加密，部分用 .NET 与 Rust 重写",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器（2023 年部分密钥被查获）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "后更名为 BlackSuit；2024 年执法行动中获得部分密钥。"
+    },
+    {
+      "id": "blacksuit",
+      "name": "BlackSuit",
+      "aliases": [
+        "BlackSuit",
+        "Royal 继任者"
+      ],
+      "firstSeen": "2023-05",
+      "extensions": [
+        ".blacksuit"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "blacksuit"
+      ],
+      "algorithm": "与 Royal 同源（ChaCha20 + RSA），间歇加密",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "无公开弱点。"
+    },
+    {
+      "id": "inc-ransom",
+      "name": "INC Ransom",
+      "aliases": [
+        "INC Ransom",
+        "INC"
+      ],
+      "firstSeen": "2023-07",
+      "extensions": [
+        ".inc"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "inc ransom",
+        "inc_ransom"
+      ],
+      "algorithm": "AES-256 + ChaCha20 + RSA，间歇加密，Linux/ESXi 变体",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索（部分变体有公开解密器）",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "2024 年 8 月有研究机构发布过针对特定变体的免费解密器。"
+    },
+    {
+      "id": "crypt888",
+      "name": "Crypt888",
+      "aliases": [
+        "Crypt888",
+        "MicroCop"
+      ],
+      "firstSeen": "2016-08",
+      "extensions": [
+        ".crypt888"
+      ],
+      "noteNames": [
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "crypt888",
+        "micocop"
+      ],
+      "algorithm": "AES + 固定密钥变体",
+      "status": "partial",
+      "engine": "aes-key",
+      "tool": "Avast Crypt888 解密器 / No More Ransom",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "存在针对部分变体的免费解密器。"
+    },
+    {
+      "id": "roza",
+      "name": "Roza",
+      "aliases": [
+        "Roza",
+        "Roza Ransomware"
+      ],
+      "firstSeen": "2016-11",
+      "extensions": [
+        ".roza"
+      ],
+      "noteNames": [
+        "README.txt",
+        "HOW_TO_DECRYPT.txt"
+      ],
+      "noteMarkers": [
+        "roza"
+      ],
+      "algorithm": "AES-CBC + 固定密钥（代码在样本中硬编码）",
+      "status": "partial",
+      "engine": "aes-key",
+      "tool": "No More Ransom 检索 / OpenUnlocker AES 引擎",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "密钥可从样本中提取后交给 aes-key 引擎。"
+    },
+    {
+      "id": "cryakl",
+      "name": "Cryakl / FileFrog",
+      "aliases": [
+        "Cryakl",
+        "FileFrog",
+        "Cryakl Ransomware"
+      ],
+      "firstSeen": "2016-09",
+      "extensions": [
+        ".cryakl",
+        ".bak"
+      ],
+      "noteNames": [
+        "README.txt",
+        "HOW TO DECRYPT.txt",
+        "!!!README!!!.txt"
+      ],
+      "noteMarkers": [
+        "cryakl",
+        "filefrog"
+      ],
+      "algorithm": "AES + 硬编码/样本内密钥变体",
+      "status": "partial",
+      "engine": "aes-key",
+      "tool": "No More Ransom 检索",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "有第三方解密器，可根据样本变体提取密钥。"
+    },
+    {
+      "id": "dma-locker",
+      "name": "DMA Locker",
+      "aliases": [
+        "DMA Locker",
+        "DMALocker"
+      ],
+      "firstSeen": "2016-02",
+      "extensions": [
+        ".dma",
+        ".locked"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-README.txt"
+      ],
+      "noteMarkers": [
+        "dma locker",
+        "dmalocker"
+      ],
+      "algorithm": "AES-256 + RSA，存在 .NET 混淆与 Keys 漏洞",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "部分版本存在密钥泄露变体。"
+    },
+    {
+      "id": "keypass",
+      "name": "KeyPass",
+      "aliases": [
+        "KeyPass",
+        "KeyPass Ransomware"
+      ],
+      "firstSeen": "2017-08",
+      "extensions": [
+        ".keypass"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "keypass"
+      ],
+      "algorithm": "AES + RSA；在样本中硬编码 32 个不同密钥，根据时间选择",
+      "status": "partial",
+      "engine": "aes-key",
+      "tool": "No More Ransom 检索 / OpenUnlocker AES 引擎",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "公开的 KeyPass 解密器利用了样本内硬编码的密钥列表；可按样本版本提取密钥后用 aes-key 解密。"
+    },
+    {
+      "id": "sorebrect",
+      "name": "Sorebrect",
+      "aliases": [
+        "Sorebrect"
+      ],
+      "firstSeen": "2016-09",
+      "extensions": [
+        ".sorebrect"
+      ],
+      "noteNames": [
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "sorebrect"
+      ],
+      "algorithm": "AES-256-CBC + RSA-2048",
+      "status": "key",
+      "engine": "external",
+      "tool": "无通用解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "以系统进程注入方式传播。"
+    },
+    {
+      "id": "marvel",
+      "name": "Marvel",
+      "aliases": [
+        "Marvel",
+        "Marvel Ransomware"
+      ],
+      "firstSeen": "2018-03",
+      "extensions": [
+        ".marvel"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "marvel"
+      ],
+      "algorithm": "AES + RSA",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Emsisoft Decryptor for Marvel / No More Ransom",
+      "url": "https://www.emsisoft.com/en/ransomware-decryption-tools/",
+      "notes": "Emsisoft 提供免费解密器。"
+    },
+    {
+      "id": "muhstik",
+      "name": "Muhstik",
+      "aliases": [
+        "Muhstik"
+      ],
+      "firstSeen": "2019-01",
+      "extensions": [
+        ".muhstik"
+      ],
+      "noteNames": [
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "muhstik"
+      ],
+      "algorithm": "AES + RSA，针对 Linux/Windows 服务器",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Emsisoft Decryptor for Muhstik / No More Ransom",
+      "url": "https://www.emsisoft.com/en/ransomware-decryption-tools/",
+      "notes": "Emsisoft 发布过免费解密器。"
+    },
+    {
+      "id": "strongpity",
+      "name": "StrongPity",
+      "aliases": [
+        "StrongPity",
+        "StrongPity Ransomware"
+      ],
+      "firstSeen": "2018-12",
+      "extensions": [
+        ".strongpity"
+      ],
+      "noteNames": [
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "strongpity"
+      ],
+      "algorithm": "AES + RSA",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Emsisoft Decryptor for StrongPity",
+      "url": "https://www.emsisoft.com/en/ransomware-decryption-tools/",
+      "notes": "Emsisoft 提供免费解密器。"
+    },
+    {
+      "id": "coinhive-locker",
+      "name": "CryptoHost / CryptoMix",
+      "aliases": [
+        "CryptoHost",
+        "CryptoMix",
+        "CryptoShade"
+      ],
+      "firstSeen": "2016-09",
+      "extensions": [
+        ".crypt",
+        ".cryptohost",
+        ".shine"
+      ],
+      "noteNames": [
+        "README.txt",
+        "README1.txt",
+        "README2.txt"
+      ],
+      "noteMarkers": [
+        "cryptomix",
+        "cryptohost",
+        "cryptoshade"
+      ],
+      "algorithm": "AES + RSA（部分版本使用弱随机密钥或固定密钥）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "变体繁多（CryptoMix 系列），部分旧变体可利用密钥缺陷解密。"
+    },
+    {
+      "id": "avast-aesni",
+      "name": "AES-NI（AES-NI Ransomware）",
+      "aliases": [
+        "AES-NI",
+        "AESNI"
+      ],
+      "firstSeen": "2018-10",
+      "extensions": [
+        ".aesni"
+      ],
+      "noteNames": [
+        "README.txt",
+        "*-readme.txt"
+      ],
+      "noteMarkers": [
+        "aesni",
+        "aes-ni"
+      ],
+      "algorithm": "AES-256-CBC（每文件随机密钥，但存在实现缺陷）",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Avast AES-NI 解密器 / No More Ransom",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "存在公开解密工具。"
+    },
+    {
+      "id": "anoncrypt",
+      "name": "AnonCrypt / AnonLocker",
+      "aliases": [
+        "AnonCrypt",
+        "AnonLocker"
+      ],
+      "firstSeen": "2018-08",
+      "extensions": [
+        ".anoncrypt"
+      ],
+      "noteNames": [
+        "README.txt"
+      ],
+      "noteMarkers": [
+        "anoncrypt",
+        "anonlocker"
+      ],
+      "algorithm": "AES + RSA，Python 编写",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom 检索",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "有简单的公开解密器。"
+    }
+  ]
+}

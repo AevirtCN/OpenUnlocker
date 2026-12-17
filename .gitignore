@@ -1,0 +1,40 @@
+# .NET / Visual Studio
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+ARM64/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.log
+.vs/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# Rider / VS Code
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# MSBuild / NuGet
+*.binlog
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# 发布产物
+publish/
+*.nupkg
+*.snupkg
+
+# 操作系统
+Thumbs.db
+Desktop.ini
+.DS_Store

@@ -1,0 +1,298 @@
+# OpenUnlocker
+
+**开源、本地运行、只读扫描的 Windows 勒索文件解密工具箱（WinUI 3）。**
+
+OpenUnlocker 把「勒索软件识别 → 家族画像 → 免费解密器指引 → 内置引擎解密 / 密钥恢复 → 应急流程」放进同一个桌面工具里，所有分析都在本机完成，不联网、不遥测、绝不覆盖加密原件。
+
+- 开源协议：**AGPL-3.0**
+- 平台：Windows 10 1809+ / Windows 11（x64、x86、ARM64）
+- 技术栈：**WinUI 3**（Windows App SDK 1.6，.NET 8）+ 跨平台纯托管核心库 `OpenUnlocker.Core`
+- 仓库：GitHub <https://github.com/AevirtCN/OpenUnlocker> ｜ Gitee <https://gitee.com/aevirtcn/OpenUnlocker>
+
+---
+
+## 它能做什么
+
+| 页面 | 作用 |
+| --- | --- |
+| **扫描与识别** | 选择磁盘或目录后只读遍历，按内置特征库（勒索扩展名 + 勒索信文件名 / 内容标记）识别家族，给出加密文件数、算法、可解状态、推荐工具与处置建议。 |
+| **解密与密钥恢复** | 5 个文件型解密引擎 + 3 个密钥恢复引擎，按所选引擎动态生成参数表单；结果写入独立输出目录并自动还原扩展名。 |
+| **勒索软件库** | 浏览、搜索、按可解状态筛选全部收录家族，查看别名、扩展名、勒索信特征、加密算法、解密状态、推荐工具与参考链接。 |
+| **加密方法与引擎** | 10 类勒索加密方案的密钥体系、已知解密思路（攻击面）、代表家族与对应引擎；同时列出 8 个内置引擎的全部参数说明。 |
+| **应急恢复指南** | 从断网隔离、保留现场到尝试免费方案的 8 步标准处置流程，以及常用外部资源。 |
+| **关于** | 版本、协议、仓库地址、功能速览、资料来源与免责声明。 |
+
+### 关于「越全越好」的诚实说明
+
+勒索加密方法没有「全集」可以穷尽——每年都有新的家族和变种。更重要的是：**现代勒索软件（AES + RSA / ChaCha20 + Curve25519）在密码学上没有捷径**，没有密钥就不可能通过任何工具直接解密。因此 OpenUnlocker 的设计是：
+
+1. **内置可执行引擎**——覆盖所有存在已知弱点或已获得密钥材料的场景（XOR/ADD 短密钥、已知明文密钥流恢复、AES/RC4 已知密钥或口令、内存转储密钥搜索、RSA 私钥解包会话密钥、PEM 私钥提取）。
+2. **可扩展特征库**——把能公开查到的家族、扩展名、勒索信标记、算法、可解状态与免费工具链接集中到一个 JSON 里（当前 **81 个家族 / 162 个扩展名特征 / 10 类加密方案**），并诚实标注 `可免费解密 / 部分可解 / 需要专属密钥 / 暂无方案`，而不是把“解不了”的家族也写成支持。
+3. **外部免费工具指引**——对需要厂商专用解密器的家族（STOP/Djvu、TeslaCrypt、GandCrab、WannaCry、LockBit 等），直接给出 No More Ransom、Emsisoft、Avast、Kaspersky No Ransom、ID Ransomware 等官方入口。
+4. **开放扩展**——新增家族只需编辑 `ransomware-db.json`；新增解密算法只需实现 `IFileDecryptEngine` 接口并注册到 `EngineCatalog`（见 [CONTRIBUTING.md](CONTRIBUTING.md)）。
+
+---
+
+## 截图与界面
+
+> 主窗口为 WinUI 3 `NavigationView` 布局：左侧六个导航项（扫描 / 解密 / 库 / 方法 / 指南 / 关于），页面随窗口自适应，支持浅色 / 深色主题。
+
+---
+
+## 快速开始
+
+### 环境要求
+
+- Windows 10 版本 1809（17763）或更高，或 Windows 11；x64 / x86 / ARM64
+- 构建需要以下任一：
+  - **Visual Studio 2022（17.8 或更高）** 并安装「使用 C++ 的桌面开发」与「WinUI 应用程序开发」相关组件（或“.NET 桌面开发”+ Windows App SDK）
+  - 或 **.NET 8 SDK**（命令行构建，NuGet 需可访问以还原 `Microsoft.WindowsAppSDK`、`Microsoft.Windows.SDK.BuildTools`）
+
+> 本仓库的 `OpenUnlocker.Core` 与单元测试是跨平台的，在 Linux / macOS 上也能 `dotnet test`；只有 `OpenUnlocker.App`（WinUI 3）需要 Windows 编译。
+
+### 用 Visual Studio 2022
+
+1. 打开仓库根目录的 `OpenUnlocker.sln`（内含 Core、App、Tests 三个项目）。
+2. 平台选择 **x64**，配置选择 **Release**。
+3. 按 F5 运行，或「生成 → 发布」得到可执行文件。
+
+### 用命令行
+
+```powershell
+# 1. 运行核心库测试（跨平台）
+dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Release
+
+# 2. 构建 WinUI 3 桌面应用（非打包 / 自包含 Windows App SDK）
+dotnet build src\OpenUnlocker.App\OpenUnlocker.App.csproj -c Release -p:Platform=x64
+
+# 如提示需要 RuntimeIdentifier，可显式指定：
+dotnet build src\OpenUnlocker.App\OpenUnlocker.App.csproj -c Release -p:Platform=x64 -r win-x64
+```
+
+构建产物位于 `src\OpenUnlocker.App\bin\x64\Release\net8.0-windows10.0.19041.0\win-x64\OpenUnlocker.exe`（不同 SDK 版本路径可能略有差异）。项目设置为 `WindowsPackageType=None` + `WindowsAppSDKSelfContained=true`，无需安装 Windows App Runtime 即可直接运行。
+
+也可以直接使用 GitHub Actions 的 `Build` 工作流（`.github/workflows/build.yml`）在 `windows-latest` 上自动测试并构建。
+
+---
+
+## 使用说明（逐项）
+
+### 1. 扫描与识别（ScanPage）
+
+1. 在顶部输入框填入要扫描的目录（默认是当前用户目录），或点「浏览…」选择文件夹。
+2. 点「开始扫描」。扫描是**只读**的：只遍历文件名、扩展名和勒索信的前 64 KB 内容，不写入、不改名、不删除。
+3. 扫描完成后：
+   - **识别出的家族**：列出命中的每个家族及其加密文件数、总体积、置信度、状态（可免费解密 / 部分可解 / 需要专属密钥 / 暂无方案）、加密算法与建议；
+   - **发现明细**：列出被识别的加密文件与勒索信（最多展示 3000 条），显示文件名、类型、家族、置信度与说明；
+   - 顶部「扫描结果」信息条汇总：检查文件数、加密文件数、勒索信数、识别出的家族数与耗时。
+4. 识别依据：
+   - 扩展名匹配（如 `.locky`、`.djvu`、`.wannacry`），置信度 0.9；
+   - 勒索信文件名匹配（如 `_readme.txt`、`HOW_TO_DECRYPT.txt`，支持 `*` `?` 通配符），置信度 0.9；
+   - 通用文件名（`readme.txt`、`info.txt` 等）不单凭文件名命中，还要求内容包含特征标记（如 `decrypt`、`bitcoin` 组合），置信度 0.85。
+5. 未发现任何特征但确信被加密时：到「勒索软件库」核对扩展名，或把样本提交到 <https://id-ransomware.malwarehunterteam.com/> 进一步识别。
+
+### 2. 解密与密钥恢复（DecryptPage）
+
+页面分为五段：① 文件解密引擎与参数 → ② 已知明文 / 对应密文 → ③ 密钥恢复 → ④ 待处理文件列表 → ⑤ 输出与结果。
+
+**① 选择文件解密引擎**：每个引擎的参数由引擎自己声明，切换引擎时下方会自动重建对应的参数表单（下拉框或文本框）。各引擎的详细参数见 [docs/DECRYPTION-METHODS.md](docs/DECRYPTION-METHODS.md)。
+
+**② 已知明文对（可选，用于“已知明文密钥流恢复”）**：
+- 「已知明文样本（原始文件）」：未加密的原文件样本（备份、邮件附件、同目录未加密副本等；工具读取其前 4 KB）；
+- 「对应密文样本（加密后文件）」：它被同一密钥加密后的文件；
+- 在 ③ 中的「已知明文提示（可选，优先级更高）」文本框里也可以直接填写已知明文文本（例如 `%PDF-1.7` 或文件头几字节），填写后优先于文件。
+
+**③ 密钥恢复**（从内存转储 / 私钥 / RSA 加密的密钥块里找密钥）：
+1. 在「密钥恢复引擎」下拉里选引擎（`key-search` / `rsa-unwrap` / `pem-extract`），下方同样动态生成参数；
+2. 选择「材料文件」：内存转储（`.dmp`/`.raw`/`hiberfil.sys`）、被 RSA 加密的会话密钥块，或任意待扫描文件；
+3. 如所选引擎用到：在「加密文件样本（验证候选密钥）」选择任一被加密文件（读取前 512 字节作为样本），或在最下方的「PEM 私钥」多行框填写/粘贴 `-----BEGIN PRIVATE KEY----- …` 或十六进制 DER（`pem-extract` 提取成功后也会回填到这里）；
+4. 点「恢复密钥」：
+   - `key-search` / `rsa-unwrap` 成功后会把密钥以 Hex 填入下方「密钥材料」框，并自动把密钥格式切到 hex；若恢复出的是 16/24/32 字节对称密钥且当前是默认引擎，还会自动切到 `aes-key`；
+   - `pem-extract` 成功后会把提取到的 PEM 私钥填入「RSA 私钥（PEM）」框；
+   - 过程日志显示在「恢复结果」区域。
+
+**④ 添加要解密的文件**：
+- 「添加文件…」：多选文件；
+- 「扫描文件夹并收集加密文件…」：选择文件夹，只读扫描后把识别为加密文件的路径自动加入列表（不包含勒索信）；
+- 「清空列表」：清空文件列表与结果。
+
+**⑤ 输出与执行**：
+- 「密钥材料」+「格式（hex / base64 / utf8 / …）」：选 `aes-key`、`rc4-key`、`xor-keyed` 时填写。Hex 允许空格与 `0x` 前缀；utf8 直接把文本当作字节（可配合 PBKDF2 / MD5 等派生方式作为口令）；raw 派生时若材料长度恰为 16 / 24 / 32 字节，会按实际长度（AES-128 / 192 / 256）直接使用。
+- 「输出目录」：默认 `%USERPROFILE%\OpenUnlocker_Restored`；
+- 「解密成功后删除加密文件」复选框默认**不勾选**；勾选后，凡引擎返回成功且已写出输出文件的条目都会删除对应加密原件（有显著风险，请先备份并用少量样本验证）；
+- 点「开始解密」，每条结果表明 成功 / 失败 / 跳过 与置信度、输出路径，顶部汇总成功数、失败数、跳过数、恢复字节数与耗时。
+- **安全约定**：输出文件绝不覆盖原文件；自动剥离特征库中已知的勒索扩展名（最多 4 层，如 `合同.docx.locky` → `合同.docx`）；若目标已存在则在扩展名前插入 `.restored`、`.restored2`…（如 `合同.restored.docx`）；原始加密文件默认原样保留。
+
+### 3. 勒索软件库（DatabasePage）
+
+- 顶部搜索框对名称、别名、扩展名、算法、工具、备注做全文匹配（大小写不敏感）；
+- 状态下拉可按「全部状态 / 可免费解密 / 部分可解 / 需要专属密钥 / 暂无方案」筛选；
+- 左侧列表按「可免费解密 > 部分可解 > 需要专属密钥 > 暂无方案」再按名称排序；
+- 右侧详情面板展示：名称、状态徽章、加密算法、首次出现时间、扩展名清单、勒索信文件名特征、推荐工具、参考链接、备注。
+
+### 4. 加密方法与引擎（MethodsPage）
+
+- 上半部分：10 类勒索加密方案的名称、加密方案（密钥体系）、解密思路（攻击面）、代表家族、对应引擎与备注；
+- 下半部分：5 个文件解密引擎与 3 个密钥恢复引擎，列出每个引擎的分类、是否需要密钥、功能说明与全部参数默认值。
+
+### 5. 应急恢复指南（GuidePage）
+
+按顺序列出 8 步处置流程：
+
+1. 立刻断开网络并隔离受感染设备；
+2. 保留现场：不要删除加密文件与勒索信；
+3. 用 OpenUnlocker 扫描并识别家族；
+4. 优先尝试免费方案；
+5. 检查备份与卷影副本；
+6. 内存取证（Windows 7 时代或较弱实现有效）；
+7. 保留样本，等待后续解密器；
+8. 解密时坚持“只写副本、不覆盖原件”。
+
+页面顶部有“不建议支付赎金”的警告条，底部提供 No More Ransom、Emsisoft、Avast、Kaspersky No Ransom、ID Ransomware、WanaKiwi 等外部资源链接。
+
+### 6. 关于（AboutPage）
+
+版本、AGPL-3.0 许可说明、GitHub / Gitee 仓库地址、功能速览、特征库来源致谢与免责声明。
+
+---
+
+## 内置引擎一览
+
+### 文件型引擎（`IFileDecryptEngine`，5 个）
+
+| 引擎 ID | 名称 | 需要密钥 | 覆盖场景 |
+| --- | --- | --- | --- |
+| `xor-bruteforce` | XOR 暴力破解 | 否 | 1–2 字节（可配置到更短/更长）固定 XOR 密钥；按解密后文件签名评分自动判定是否恢复成功（Xorist 等 XOR 变种）。 |
+| `keystream-recovery` | 已知明文密钥流恢复 | 否 | 已知明文/密文对恢复 XOR/ADD/SUB 密钥流并可重复作用于同族文件（STOP/Djvu 的 Salsa20 同密钥流、NanoLocker 等）。 |
+| `xor-keyed` | XOR / ADD / SUB 已知密钥 | 是 | 已知短密钥或口令，支持 XOR/ADD/SUB、Hex/UTF8/Base64 密钥格式及重复方式。 |
+| `aes-key` | AES 密钥解密 | 是 | 拿到 AES 会话密钥或口令后的文件还原：CBC / ECB / CFB-128 / CTR，128/192/256 位，raw/MD5/SHA1/SHA256/SHA512/PBKDF2-SHA1/PBKDF2-SHA256 派生，IV 取全零/密文前缀/密文后缀/固定值，PKCS7/无填充/零填充。 |
+| `rc4-key` | RC4 密钥解密 | 是 | 拿到 RC4 会话密钥或口令后的还原，支持多种派生方式与 drop 字节数（0/256/768/3072，常见于 RC4 变种）。 |
+
+### 密钥恢复引擎（`IKeyRecoveryEngine`，3 个）
+
+| 引擎 ID | 名称 | 作用 |
+| --- | --- | --- |
+| `key-search` | 内存转储密钥搜索 | 在内存转储/大文件中按步长滑动搜索 AES/RC4 密钥候选，用密文样本解密后的文件签名（强魔数、`ftyp`、高可信文本）打分避免误报；支持 raw 与 iv-prefix 两种密文布局。 |
+| `rsa-unwrap` | RSA 私钥解包会话密钥 | 用 PEM 私钥（或 Hex DER）解开被 RSA 加密的会话密钥块（PKCS#1 v1.5 与 OAEP-SHA1/256/512 自动尝试），得到对称密钥后交给 `aes-key` / `rc4-key`。 |
+| `pem-extract` | PEM 私钥提取 | 从内存转储或大文件中提取 `-----BEGIN ... PRIVATE KEY-----` 块，结果填入「RSA 私钥（PEM）」框。 |
+
+> 每个参数的取值、默认值和调参建议见 [docs/DECRYPTION-METHODS.md](docs/DECRYPTION-METHODS.md)。
+
+---
+
+## 特征库统计
+
+| 指标 | 数值 |
+| --- | --- |
+| 收录家族 | 81 |
+| 去重扩展名特征 | 162 |
+| 加密方案分类 | 10 |
+| 状态：可免费解密（`free`） | 10 |
+| 状态：部分可解（`partial`） | 49 |
+| 状态：需要专属密钥（`key`） | 21 |
+| 状态：暂无方案（`none`） | 1 |
+| 特征库更新日期 | 2026-12-17 |
+
+特征库是一份内嵌 JSON（`src/OpenUnlocker.Core/Data/ransomware-db.json`），结构示例：
+
+```json
+{
+  "id": "stop-djvu",
+  "name": "STOP / Djvu",
+  "aliases": ["STOP", "Djvu", "STOP/Djvu"],
+  "firstSeen": "2018-01",
+  "extensions": [".djvu", ".jpeg", ".djvus", "..."],
+  "noteNames": ["_readme.txt"],
+  "noteMarkers": ["...", "..."],
+  "algorithm": "Salsa20 + RSA-1024/2048（离线密钥）",
+  "status": "partial",
+  "engine": "keystream-recovery",
+  "tool": "Emsisoft STOP/Djvu Decryptor / Kaspersky 等（取决于变种）",
+  "url": "https://www.emsisoft.com/en/ransomware-decryption-tools/stop-djvu",
+  "notes": "..."
+}
+```
+
+各状态含义：
+
+- **可免费解密（`free`）**：已公开主密钥或算法弱点，可用对应工具或内置引擎直接还原（如 TeslaCrypt、Nemucod、部分 Xorist）；
+- **部分可解（`partial`）**：仅部分变种/条件下的文件可恢复（如 STOP/Djvu 离线密钥仅 `.t1` 结尾 ID 可解，在线 ID 需已知明文密钥流恢复或等待）；
+- **需要专属密钥（`key`）**：现代强加密，必须拥有对应私钥/会话密钥（如 LockBit、Conti、Revil 等 RaaS 家族），可通过厂商泄露密钥、内存转储或私钥解包恢复；
+- **暂无方案（`none`）**：目前没有公开免费解密方案，仅能保存样本等待。
+
+---
+
+## 项目结构
+
+```
+OpenUnlocker/
+├─ LICENSE                      AGPL-3.0 全文
+├─ OpenUnlocker.sln             Visual Studio 解决方案（Core / App / Tests）
+├─ README.md
+├─ CONTRIBUTING.md / SECURITY.md / CHANGELOG.md
+├─ docs/
+│  ├─ DECRYPTION-METHODS.md     加密方案与各引擎参数详解
+│  └─ ARCHITECTURE.md           架构说明
+├─ .github/workflows/build.yml  Windows CI：测试 Core + 构建 WinUI3 应用
+├─ src/
+│  ├─ OpenUnlocker.Core/        跨平台纯托管核心库（net8.0）
+│  │  ├─ Data/ransomware-db.json      内嵌特征库
+│  │  ├─ Models/                      RansomwareFamily / EncryptionMethod / ScanFinding / EngineRequest ...
+│  │  ├─ Database/RansomwareDatabase  加载、扩展名/勒索信匹配
+│  │  ├─ Detection/RansomwareIdentifier
+│  │  ├─ Scanning/FileScanner         只读扫描
+│  │  ├─ Engines/                     引擎契约、AES/RC4/XOR/密钥恢复、文件签名识别、密钥派生
+│  │  ├─ Services/DecryptService      批量解密、不覆盖原件、还原扩展名
+│  │  └─ Services/RecoveryGuide       通用步骤与家族建议文本
+│  └─ OpenUnlocker.App/         WinUI 3 桌面应用（net8.0-windows10.0.19041.0）
+│     ├─ App.xaml / MainWindow.xaml   NavigationView 六个页面
+│     ├─ Pages/                 ScanPage / DecryptPage / DatabasePage / MethodsPage / GuidePage / AboutPage
+│     ├─ ViewModels/            ObservableObject、Scan/Decrypt/Database ViewModel、条目 ViewModel
+│     └─ Services/PickerService 文件/文件夹选择器（WinRT 初始化窗口句柄）
+└─ tests/OpenUnlocker.Core.Tests/  xUnit 45 项测试（引擎、服务、特征库）
+```
+
+---
+
+## 测试
+
+```powershell
+dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Release
+```
+
+当前 45 个测试全部通过，覆盖：
+
+- 特征库完整性（81 家族、扩展名/勒索信匹配、通用文件名不误报、JSON 必填字段）；
+- `aes-key`（CBC/ECB/CFB/CTR、128/256 位、多派生方式、IV 前缀/固定、PKCS7/无填充）；
+- `rc4-key`（含经典 `Key`/`Plaintext` → `BBF316E8D940AF0AD3` 向量、drop 参数）；
+- `xor-bruteforce` / `xor-keyed` / `keystream-recovery`（XOR/ADD/SUB、已知明文恢复重复密钥流）；
+- `key-search`（内存转储 AES/RC4 密钥搜索、raw 与 iv-prefix 布局、误报抑制）、`rsa-unwrap`（PKCS#1 v1.5 / OAEP）、`pem-extract`；
+- `DecryptService`（输出目录不覆盖、重名追加 `.restored`、剥离勒索扩展名、失败/跳过统计）；
+- `FileScanner`（只读扫描、隐藏文件、勒索信与加密文件识别）；
+- `RecoveryGuide`。
+
+---
+
+## 安全与法律声明
+
+- 本工具**仅用于帮助受害者恢复自己拥有或已获明确授权的数据**，以及安全研究与教学；不得用于任何非法用途。
+- 扫描为只读操作；解密输出始终写入独立目录且绝不覆盖原件。请在任何批量操作前自行备份，并先用 1–2 个样本文件验证密钥与参数。
+- 内置引擎不包含任何“暴力破解强加密”的不实承诺：AES+RSA / ChaCha20+Curve25519 等现代方案只有拿到密钥才可能解密。
+- 特征库中的状态、工具与链接基于公开资料整理，厂商支持列表随时可能变化，请以链接页面的实时说明为准。
+- 本软件按 AGPL-3.0 协议「按原样」提供，不附带任何明示或默示担保。
+
+## 许可
+
+[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)
+
+你可以自由使用、修改、分发本软件；若你分发修改版本，或通过网络向用户提供本软件的功能，必须按照 AGPL-3.0 公开完整的对应源码并保留相同许可。
+
+## 致谢与资料来源
+
+- [No More Ransom — Decryption Tools](https://www.nomoreransom.org/en/decryption-tools.html)
+- [Emsisoft Ransomware Decryption Tools](https://www.emsisoft.com/en/ransomware-decryption-tools/)
+- [Avast Ransomware Decryption Tools](https://www.avast.com/ransomware-decryption-tools)
+- [Kaspersky No Ransom](https://noransom.kaspersky.com/)
+- [ID Ransomware](https://id-ransomware.malwarehunterteam.com/)
+- [WanaKiwi](https://github.com/gentilkiwi/wanakiwi)
+- 各家族公开技术分析报告（Check Point、Cisco Talos、Brandefense 等）

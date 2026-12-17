@@ -1,0 +1,200 @@
+<Page
+    x:Class="OpenUnlocker.App.Pages.DecryptPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:OpenUnlocker.App.ViewModels"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24,20,24,32" Spacing="14" MaxWidth="1120" HorizontalAlignment="Left">
+
+            <StackPanel Spacing="4">
+                <TextBlock Text="解密与密钥恢复" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="先选择文件型引擎与密钥并批量解密；已拿到会话密钥、内存转储或私钥时，可先在“密钥恢复”中恢复密钥。工具永不覆盖加密原件，结果写入独立目录。"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- ① 文件型引擎 -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{StaticResource CardStrokeBrush}" BorderThickness="1" CornerRadius="8" Padding="16,14">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="① 选择文件解密引擎" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ComboBox Width="440" HorizontalAlignment="Left"
+                              ItemsSource="{x:Bind ViewModel.FileEngines}"
+                              SelectedItem="{x:Bind ViewModel.SelectedFileEngine, Mode=TwoWay}"
+                              DisplayMemberPath="DisplayName"
+                              SelectionChanged="FileEngine_SelectionChanged" />
+                    <TextBlock Text="{x:Bind ViewModel.FileEngineDescription, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel x:Name="FileOptionsPanel" Spacing="0" />
+
+                    <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.KeyMaterialVisibility, Mode=OneWay}" Margin="0,4,0,0">
+                        <TextBlock Text="密钥 / 口令材料（按右侧格式解码后作为原始密钥或密钥派生输入）" FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" FontFamily="Consolas"
+                                     Text="{x:Bind ViewModel.KeyMaterialText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     PlaceholderText="例如 32 字节 AES 密钥的十六进制，或口令文本（配合密钥派生选项）" />
+                            <ComboBox Grid.Column="1" x:Name="KeyFormatCombo" Width="110"
+                                      SelectionChanged="KeyFormat_SelectionChanged" />
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ② 已知样本 -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{StaticResource CardStrokeBrush}" BorderThickness="1" CornerRadius="8" Padding="16,14">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="② 已知明文对（可选，用于“已知明文密钥流恢复”）" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="如果能找到同一文件加密前的原始版本（备份、邮件附件、同目录未加密副本），取两者文件头即可恢复密钥流，解密同一密钥下的其他文件。"
+                               FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid ColumnSpacing="8" RowSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="230" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="已知明文样本（原始文件）" VerticalAlignment="Center" FontSize="12" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.KnownPlainFile, Mode=TwoWay}"
+                                 PlaceholderText="原始文件路径（读取前 4 KB 作为已知明文）" />
+                        <Button Grid.Row="0" Grid.Column="2" Content="浏览…" Click="BrowseKnownPlain_Click" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="对应密文样本（加密后文件）" VerticalAlignment="Center" FontSize="12" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.KnownCipherFile, Mode=TwoWay}"
+                                 PlaceholderText="被同一密钥加密后的同一文件路径" />
+                        <Button Grid.Row="1" Grid.Column="2" Content="浏览…" Click="BrowseKnownCipher_Click" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ③ 密钥恢复 -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{StaticResource CardStrokeBrush}" BorderThickness="1" CornerRadius="8" Padding="16,14">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="③ 密钥恢复（可选：内存转储密钥搜索 / RSA 私钥解包 / 提取 PEM 私钥）" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ComboBox Width="440" HorizontalAlignment="Left"
+                              ItemsSource="{x:Bind ViewModel.KeyEngines}"
+                              SelectedItem="{x:Bind ViewModel.SelectedKeyEngine, Mode=TwoWay}"
+                              DisplayMemberPath="DisplayName"
+                              SelectionChanged="KeyEngine_SelectionChanged" />
+                    <TextBlock Text="{x:Bind ViewModel.KeyEngineDescription, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel x:Name="KeyOptionsPanel" Spacing="0" />
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Text="{x:Bind ViewModel.MaterialFile, Mode=TwoWay}"
+                                 PlaceholderText="材料文件：内存转储 / hiberfil.sys / 被 RSA 加密的会话密钥块 / 待扫描文件" />
+                        <Button Grid.Column="1" Content="浏览…" Click="BrowseMaterial_Click" />
+                    </Grid>
+
+                    <Grid ColumnSpacing="8" RowSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="230" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="加密文件样本（验证候选密钥）" VerticalAlignment="Center" FontSize="12" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.CipherSampleFile, Mode=TwoWay}"
+                                 PlaceholderText="任一被加密文件，读取前 512 字节作为样本" />
+                        <Button Grid.Row="0" Grid.Column="2" Content="浏览…" Click="BrowseCipherSample_Click" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="已知明文提示（可选，优先级更高）" VerticalAlignment="Center" FontSize="12" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.PlainHint, Mode=TwoWay}"
+                                 PlaceholderText="例如 %PDF-1.7 或 ZIP 的 PK 头；留空则用上方“已知明文样本”或文件签名判断" />
+                    </Grid>
+
+                    <TextBox Text="{x:Bind ViewModel.PrivateKeyText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
+                             Height="88" FontFamily="Consolas"
+                             PlaceholderText="PEM 私钥（-----BEGIN PRIVATE KEY----- …）或十六进制 DER；仅 RSA 解包 / PEM 提取需要" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Content="恢复密钥" Click="Recover_Click" IsEnabled="{x:Bind ViewModel.CanRun, Mode=OneWay}" />
+                        <ProgressRing Width="20" Height="20" IsIndeterminate="True" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                    </StackPanel>
+
+                    <Border Visibility="{x:Bind ViewModel.RecoveryVisibility, Mode=OneWay}"
+                            Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="10,8">
+                        <TextBlock Text="{x:Bind ViewModel.RecoveryResult, Mode=OneWay}" TextWrapping="Wrap"
+                                   IsTextSelectionEnabled="True" FontSize="12" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- ④ 待解密文件 -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{StaticResource CardStrokeBrush}" BorderThickness="1" CornerRadius="8" Padding="16,14">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="④ 待解密文件" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="添加文件…" Click="AddFiles_Click" />
+                        <Button Content="扫描文件夹并收集加密文件…" Click="AddFolder_Click" />
+                        <Button Content="清空列表" Click="ClearFiles_Click" />
+                        <TextBlock Text="{x:Bind ViewModel.FilesSummary, Mode=OneWay}" VerticalAlignment="Center" FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <ListView ItemsSource="{x:Bind ViewModel.Files}" Height="112" SelectionMode="None"
+                              BorderThickness="1" BorderBrush="{StaticResource CardStrokeBrush}" CornerRadius="8" />
+                </StackPanel>
+            </Border>
+
+            <!-- ⑤ 输出与执行 -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{StaticResource CardStrokeBrush}" BorderThickness="1" CornerRadius="8" Padding="16,14">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="⑤ 输出与执行" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Text="{x:Bind ViewModel.OutputDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 PlaceholderText="解密结果输出目录（默认：用户目录下 OpenUnlocker_Restored）" />
+                        <Button Grid.Column="1" Content="选择输出目录…" Click="BrowseOutput_Click" />
+                    </Grid>
+                    <CheckBox IsChecked="{x:Bind ViewModel.DeleteEncrypted, Mode=TwoWay}"
+                              Content="解密成功后删除加密文件（危险：默认关闭，请确认结果无误后再使用）"
+                              Foreground="{StaticResource DangerBrush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Content="开始解密" Style="{StaticResource AccentButtonStyle}"
+                                Click="Run_Click" IsEnabled="{x:Bind ViewModel.CanRun, Mode=OneWay}" />
+                        <ProgressRing Width="20" Height="20" IsIndeterminate="True" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind ViewModel.Summary, Mode=OneWay}" VerticalAlignment="Center"
+                                   TextWrapping="Wrap" MaxWidth="720" />
+                    </StackPanel>
+                    <ListView ItemsSource="{x:Bind ViewModel.Results}" MaxHeight="300" SelectionMode="None"
+                              BorderThickness="1" BorderBrush="{StaticResource CardStrokeBrush}" CornerRadius="8">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DecryptItemVM">
+                                <StackPanel Spacing="2" Margin="6,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{x:Bind Badge}" FontWeight="SemiBold" FontSize="12" />
+                                        <TextBlock Text="{x:Bind Title}" FontSize="12" />
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Bind DetailText}" FontSize="11" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -1,0 +1,17 @@
+<Application
+    x:Class="OpenUnlocker.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- 品牌点缀色：仅用于少量强调元素，正文配色仍跟随系统浅色/深色主题 -->
+            <SolidColorBrush x:Key="BrandBlueBrush" Color="#2563EB" />
+            <SolidColorBrush x:Key="DangerBrush" Color="#DC2626" />
+            <SolidColorBrush x:Key="CardStrokeBrush" Color="#22808080" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

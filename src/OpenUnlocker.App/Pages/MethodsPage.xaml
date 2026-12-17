@@ -1,0 +1,84 @@
+<Page
+    x:Class="OpenUnlocker.App.Pages.MethodsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:OpenUnlocker.Core.Models"
+    xmlns:vm="using:OpenUnlocker.App.ViewModels"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24,20,24,32" Spacing="14" MaxWidth="1120" HorizontalAlignment="Left">
+
+            <StackPanel Spacing="4">
+                <TextBlock Text="加密方法与内置引擎" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="把勒索软件用到的加密方案按“密钥体系 + 文件算法”归类，并给出每一类的解密思路（攻击面）与 OpenUnlocker 对应的引擎。"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <TextBlock Text="一、勒索加密方案全景" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <ListView x:Name="MethodsList" SelectionMode="None" IsItemClickEnabled="False"
+                      BorderThickness="1" BorderBrush="{StaticResource CardStrokeBrush}" CornerRadius="8" Padding="4">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="models:EncryptionMethod">
+                        <StackPanel Spacing="5" Margin="8,10">
+                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind Scheme}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                            <TextBlock Text="{x:Bind AttackLine}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind FamiliesLine}" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind EngineLine}" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind Notes}" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <TextBlock Text="二、内置文件解密引擎" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,0" />
+            <ListView x:Name="FileEnginesList" SelectionMode="None"
+                      BorderThickness="1" BorderBrush="{StaticResource CardStrokeBrush}" CornerRadius="8" Padding="4">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EngineInfoVM">
+                        <StackPanel Spacing="4" Margin="8,10">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <Border Background="{StaticResource BrandBlueBrush}" CornerRadius="4" Padding="6,1">
+                                    <TextBlock Text="{x:Bind Category}" FontSize="11" Foreground="White" />
+                                </Border>
+                                <TextBlock Text="{x:Bind NeedsKeyText}" FontSize="11" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{x:Bind Id}" FontSize="11" VerticalAlignment="Center" FontFamily="Consolas"
+                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            </StackPanel>
+                            <TextBlock Text="{x:Bind Description}" FontSize="12" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind OptionsLine}" FontSize="11" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <TextBlock Text="三、内置密钥恢复引擎" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,0" />
+            <ListView x:Name="KeyEnginesList" SelectionMode="None"
+                      BorderThickness="1" BorderBrush="{StaticResource CardStrokeBrush}" CornerRadius="8" Padding="4">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EngineInfoVM">
+                        <StackPanel Spacing="4" Margin="8,10">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <Border Background="{StaticResource BrandBlueBrush}" CornerRadius="4" Padding="6,1">
+                                    <TextBlock Text="{x:Bind Category}" FontSize="11" Foreground="White" />
+                                </Border>
+                                <TextBlock Text="{x:Bind Id}" FontSize="11" VerticalAlignment="Center" FontFamily="Consolas"
+                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            </StackPanel>
+                            <TextBlock Text="{x:Bind Description}" FontSize="12" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind OptionsLine}" FontSize="11" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <TextBlock Text="说明：内置引擎只覆盖“存在可用弱点或已经拿到密钥”的场景；AES+RSA/ChaCha20+Curve25519 这类现代方案在密码学上没有捷径，需要依赖免费解密器（见“勒索软件库”）或等待密钥被公开。"
+                       FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,4,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>
