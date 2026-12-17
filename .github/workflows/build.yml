@@ -26,8 +26,13 @@ jobs:
       - name: Test Core
         run: dotnet test tests/OpenUnlocker.Core.Tests/OpenUnlocker.Core.Tests.csproj -c Release --no-restore --logger "console;verbosity=normal"
 
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      # WinUI 3（Windows App SDK）依赖 VS 的 MSBuild 任务（PriGen/AppxPackage），
+      # 不能直接用纯 .NET SDK 里的 `dotnet build`，因此这里使用 Visual Studio 的 MSBuild。
       - name: Build WinUI 3 app (x64)
-        run: dotnet build src/OpenUnlocker.App/OpenUnlocker.App.csproj -c Release -p:Platform=x64
+        run: msbuild src\OpenUnlocker.App\OpenUnlocker.App.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:WindowsAppSDKSelfContained=true /m /v:minimal
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v4
