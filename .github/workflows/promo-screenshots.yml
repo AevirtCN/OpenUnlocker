@@ -1,0 +1,53 @@
+name: Promo Screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build WinUI 3 app (x64, with screenshot harness)
+        run: msbuild src\OpenUnlocker.App\OpenUnlocker.App.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:WindowsAppSDKSelfContained=true /m /v:minimal
+
+      - name: Generate demo files
+        shell: pwsh
+        run: python promo/make_demo.py "$PWD\demo"
+
+      - name: Run screenshot harness
+        shell: pwsh
+        run: |
+          $exe = "src\OpenUnlocker.App\bin\x64\Release\net8.0-windows10.0.19041.0\win-x64\OpenUnlocker.exe"
+          if (!(Test-Path $exe)) { Write-Host "exe not found at $exe"; Get-ChildItem src\OpenUnlocker.App\bin -Recurse -Filter OpenUnlocker.exe | Select-Object FullName; exit 1 }
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
+          $env:OU_SHOT_DIR = Join-Path $PWD "shots"
+          $env:OU_DEMO_DIR = Join-Path $PWD "demo"
+          Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe)
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            if ((Test-Path "shots\99-done.txt") -or (Test-Path "shots\99-error.txt")) { $ok = $true; break }
+            Start-Sleep -Seconds 2
+          }
+          Get-ChildItem shots -ErrorAction SilentlyContinue | Select-Object Name,Length | Format-Table
+          if (Test-Path "shots\99-error.txt") { Get-Content "shots\99-error.txt"; exit 1 }
+          if (-not $ok) { Write-Host "harness timed out"; exit 1 }
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: promo-shots
+          path: shots/
+          if-no-files-found: warn
