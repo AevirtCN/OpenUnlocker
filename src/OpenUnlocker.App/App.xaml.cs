@@ -21,7 +21,16 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        MainWindow = new MainWindow();
-        MainWindow.Activate();
+        var window = new MainWindow();
+        MainWindow = window;
+        window.Activate();
+
+        // 宣传素材截图模式：仅在显式设置 OU_SHOT_DIR 时启用，正常使用不受影响。
+        var shotDir = Environment.GetEnvironmentVariable("OU_SHOT_DIR");
+        if (!string.IsNullOrEmpty(shotDir))
+        {
+            var demoDir = Environment.GetEnvironmentVariable("OU_DEMO_DIR") ?? "";
+            _ = window.RunHarnessAsync(shotDir!, demoDir);
+        }
     }
 }
