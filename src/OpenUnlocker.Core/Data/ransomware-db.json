@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updated": "2026-12-17",
-  "attribution": "特征库由 OpenUnlocker 社区维护，数据综合公开的勒索软件分析报告、No More Ransom / Emsisoft / Avast / Kaspersky 等厂商解密器的公开支持列表整理；解密能力以各厂商页面实时说明为准。",
+  "attribution": "特征库由 OpenUnlocker 社区维护，数据综合公开的勒索软件分析报告、No More Ransom / Emsisoft / Avast / Kaspersky / KISA / CISA 等官方目录与解密器支持列表，以及《勒索软件解密方法整理》（2026-12，144 项资料汇编）整理；解密能力以各厂商页面实时说明为准。",
   "methods": [
     {
       "id": "aes-rsa",
@@ -92,6 +92,60 @@
       "families": "Petya、GoldenEye、NotPetya、Bad Rabbit（文件级为主）、部分擦除型 wiper",
       "engine": "external（No More Ransom / 专用 Petya 解密器）",
       "notes": "不要在未备份时随意写入磁盘；对 wiper 类先做磁盘镜像再尝试恢复。"
+    },
+    {
+      "id": "key-disclosure",
+      "name": "密钥 / 主密钥直接获取（执法缴获、团伙公开、密钥泄露）",
+      "scheme": "解密能力不来自密码学分析，而来自密钥本身的暴露：执法取得服务器私钥/主密钥、团伙退出公开密钥库、源码泄露带出私钥。",
+      "attack": "按家族与版本维护可注入的主密钥、私钥或“受害者 ID—密钥”映射表，解密前用文件头尾特征校验密钥匹配，并写清覆盖时间窗口（如 GandCrab 仅 v4–5.2、REvil 仅 2021-07-13 前、Shade 对应 2014–2019 历史版本）。",
+      "families": "GandCrab v4–5.2（FBI 2019-07 公开主密钥）、Shade/Troldesh（作者公开 75 万+ 密钥）、REvil（Bitdefender 2021-09 通用解密器）、Hive v1–v4（KISA 2022-06 工具、FBI 2022-07 行动）、LockBit 3.0（Europol 2024-02 联合执法工具）、Babuk/Tortilla（源码泄露含 14 个私钥）",
+      "engine": "rsa-unwrap（PEM 私钥解包会话密钥）+ aes-key / rc4-key；其余使用外部官方解密器",
+      "notes": "工程重点是密钥管理、匹配校验与批量解密报告，而不是算法。OpenUnlocker 的 RSA 解包 → AES/RC4 两步流程适合密钥已公开但官方未出工具的场合。"
+    },
+    {
+      "id": "prng-time-seed",
+      "name": "伪随机数种子可预测（时间种子枚举 / PRNG 钩子）",
+      "scheme": "密钥由可预测的计时器值或弱 PRNG 派生：如 Akira Linux 版以纳秒级高精度计时器作 Yarrow PRNG 种子（1500 轮 SHA-256 + RSA-4096）；lucker 以文件修改时间戳为种子；Phobos 的 PBKDF2 与时间信息存在弱点。",
+      "attack": "借助受害者日志中的加密起止时间与文件修改时间把种子范围缩小到可枚举区间，再用 GPU（CUDA）枚举时间戳并用已知文件头（如 %PDF）验证候选密钥；或在加密发生时钩住 PRNG 保存随机值（Virus Bulletin 2025 PRNG 钩子思路：保存 88 字节随机值即可重建 ECDH 与 ChaCha 密钥）。",
+      "families": "Akira（Linux 版，2025-03 被攻破后数日修补）、lucker、Phobos（CUDA 概念验证）",
+      "engine": "external（akira-bruteforce / phobos-cuda-decryptor-poc）；拿到密钥后用 aes-key",
+      "notes": "公开缺陷通常在数天到数周内被修补，需把适用版本与时间窗口视为方法的一部分；枚举成本（时间与云 GPU 费用）需在工具中如实说明。"
+    },
+    {
+      "id": "partial-encryption",
+      "name": "间歇加密 / 部分加密的文件重建（无密钥恢复）",
+      "scheme": "为提速只加密文件头尾或间隔分布的若干块，中间保留明文；或只加密配置文件（ESXiArgs）。典型：BlackCat/ALPHV、Play、Qilin、BianLian、DarkBit、ESXiArgs、DoNex（>1 MB）、Lorenz。",
+      "attack": "无需密钥：对 PDF 流对象删除附加过滤器、识别并拼接文本片段、逆转 hex 与 CMAP 混淆；对 ZIP 结构的 Office 文档（docx/xlsx/pptx）重建可解析结构 —— CyberArk White Phoenix 的开源实现。部分家族因实现 bug 还会永久损坏末尾数据（Lorenz 48 字节整数倍文件丢 48 字节）。",
+      "families": "BlackCat/ALPHV、Play、Qilin/Agenda、BianLian、DarkBit、ESXiArgs、DoNex、Lorenz、Onyx（>2 MB 被覆盖为随机数据）",
+      "engine": "external（CyberArk White Phoenix）；ESXiArgs 用 CISA ESXiArgs-Recover 重建配置",
+      "notes": "恢复结果是“部分恢复”而非解密，应单独报告并标注缺失范围；CryptoDrop 等行为检测若及时阻断，只覆盖少量文件，更利于此类恢复。"
+    },
+    {
+      "id": "runtime-key-escrow",
+      "name": "运行时密钥托管与行为止损（事前解密）",
+      "scheme": "在加密发生时截获密钥并安全保存：PayBreak 动态钩住 CryptEncrypt / CryptExport 导出会话密钥、IV 与模式，用用户公钥加密后写入只追加的密钥库；PRNG 钩子保存随机值；CryptoDrop/CryptoLock 以文件系统过滤驱动监测熵差等指标并暂停可疑进程。",
+      "attack": "感染后用户用离线保存的私钥打开密钥库，按勒索软件写入的元数据偏移逐段解密，并以 libmagic 识别结果验证。CryptoDrop 实验中位损失仅约 10 个文件。被及时阻断的加密其明文或密钥更可能仍在内存与临时目录中，可作为内存取证的前置条件。",
+      "families": "PayBreak 评测 20 个家族中 12 个可全部恢复（含 CryptoLocker、Locky、SamSam）；CryptoDrop / CryptoLock 为防护方案",
+      "engine": "external（paybreak、CryptoDrop 论文原型）",
+      "notes": "严格说不是事后解密器，但对端点安全产品增加“解密保险”有直接价值；OpenUnlocker 不内置驱动级钩子，仅在指南中作为事前防护建议。"
+    },
+    {
+      "id": "memory-forensics",
+      "name": "内存取证恢复密钥（素数 / 会话密钥残留）",
+      "scheme": "勒索软件在加密后丢弃密钥，但操作系统加密 API 会在内存中短暂保留派生密钥的中间值（如 Windows 10 以下系统生成 RSA 密钥所用的素数），或进程内存中残留对称会话密钥与种子。",
+      "attack": "未重启且未结束勒索进程时制作内存镜像：Wannakey（XP）与 WanaKiwi（Win XP–Win7 / Server 2008 R2，内嵌 wanadecrypt）扫描内存中的素数重建 RSA 私钥；通用路线是在内存转储 / hiberfil.sys / pagefile.sys / 进程 dump 中滑动搜索 AES/RC4 密钥或 PEM 私钥（OpenUnlocker 的 pem-extract → rsa-unwrap，或 key-search）。",
+      "families": "WannaCry（未重启且 wnry.exe/wcry.exe 仍存活）、绝大多数把会话密钥留在内存中的现代家族（窗口极短）",
+      "engine": "pem-extract、key-search、rsa-unwrap（配合 aes-key / rc4-key）",
+      "notes": "适用窗口很短：系统重启、休眠、进程退出或内存被大量覆盖后即不可得。发现感染后应保持开机并尽快制作内存镜像。"
+    },
+    {
+      "id": "no-key-recovery",
+      "name": "无密钥条件下的数据恢复与替代路径",
+      "scheme": "既没有密钥也没有可利用缺陷时，依靠系统机制与文件系统残留数据：卷影副本 / 系统还原点（vssadmin list shadows）、备份、反删除工具；ESXiArgs 只加密配置文件，可用 CISA ESXiArgs-Recover 重建；部分字节加密或“先复制、加密副本、再删除原件”的样本可从磁盘残留找回部分数据。",
+      "attack": "先检查卷影副本、OneDrive/网盘/离线备份；对“先复制后删除”的样本用数据恢复工具扫描磁盘残留（腾讯云鼎案例找回约六至七成设计图纸，文件前 150 KB 可能丢失，小文件难恢复）；ESXiArgs 用官方脚本重建 .vmx 等配置文件。",
+      "families": "WannaCry（备份/卷影副本）、ESXiArgs（配置重建）、部分字节加密或先复制后删除的样本",
+      "engine": "external（CISA ESXiArgs-Recover、反删除/数据恢复工具）；备份优先",
+      "notes": "这类结果通常不完整，工具应把“解密成功”与“部分恢复”分开报告并说明原因；OpenUnlocker 的扫描与指南用于识别家族并提示优先走备份路线。"
     }
   ],
   "families": [
@@ -145,7 +199,7 @@
       "engine": "external",
       "tool": "Emsisoft Decryptor for STOP Djvu",
       "url": "https://www.emsisoft.com/en/ransomware-decryption-tools/stop-djvu",
-      "notes": "仅“离线密钥”感染（勒索信中的 Personal ID 以 t1 结尾）可免费解密；在线密钥唯一且随机，无解。该家族扩展名极多且持续新增，以 Emsisoft 页面支持列表为准。"
+      "notes": "仅“离线密钥”感染（勒索信中的 Personal ID 以 t1 结尾）可免费解密；在线密钥唯一且随机，无解。腾讯御见总结三种情形：早期服务器接口缺陷（重复请求返回同一密钥）、离线密钥（Emsisoft 等长期收集并解密）、在线密钥（不可解）。该家族扩展名极多且持续新增，以 Emsisoft 页面支持列表为准。"
     },
     {
       "id": "xorist",
@@ -271,7 +325,7 @@
       "engine": "external",
       "tool": "Bitdefender GandCrab Decryptor（No More Ransom 分发）",
       "url": "https://www.nomoreransom.org/en/decryption-tools.html",
-      "notes": "v1–v5.1 全部可由 Bitdefender 免费解密器还原（含 2019 年执法取得的主密钥）。"
+      "notes": "v1（2018，罗马尼亚警方等控制主服务器取得 RSA 私钥，Bitdefender 发布解密器）；v4–5.2（2019-07 FBI 通过 InfraGard 公开三组主解密密钥）。2019-06 团伙宣布停止运营。"
     },
     {
       "id": "wannacry",
@@ -299,9 +353,9 @@
       "algorithm": "AES-128-CBC 加密文件 + RSA-2048 加密 AES 密钥（每受害者一对）；密钥仅存内存，无 C2 无法获取",
       "status": "partial",
       "engine": "external",
-      "tool": "WanaKiwi（Windows 7/2008 内存私钥恢复）",
+      "tool": "WanaKiwi（内嵌 wanadecrypt，Win XP–Win7 / Server 2008 R2）",
       "url": "https://github.com/gentilkiwi/wanakiwi",
-      "notes": "Windows 7/Server 2008 上若未重启，可用 WanaKiwi 从内存（CryptGenRandom 状态）恢复素数分解；Windows 10/2012 后无解。也可用 key-search 引擎在内存转储中扫描 AES 密钥。"
+      "notes": "Windows XP 至 Windows 7、Server 2003/2008/2008 R2 上：若系统未重启且未结束 wnry.exe / wcry.exe 勒索进程，可用 WanaKiwi 扫描内存中残留的素数重建 RSA 私钥并解密（前身 Wannakey 仅 XP 有效）；Windows 10/2012 以后版本及已重启机器无解。也可用 key-search 引擎在内存转储中尝试搜索 AES 密钥。"
     },
     {
       "id": "locky",
@@ -394,11 +448,11 @@
         "conti_news"
       ],
       "algorithm": "AES-256-GCM/ChaCha20 + RSA-4096，间歇加速加密",
-      "status": "key",
+      "status": "partial",
       "engine": "external",
-      "tool": "无通用解密器（2021 起部分密钥泄露）",
+      "tool": "Kaspersky Conti 解密器（泄露源码系变种）/ 天融信 Conti 解密工具",
       "url": "https://www.nomoreransom.org/en/decryption-tools.html",
-      "notes": "2022 年组织内讧曾泄露源码与部分密钥，关注 No More Ransom 与 ID Ransomware 的变体支持。"
+      "notes": "2022 年 Conti 源码泄露后，多家厂商基于泄露材料与获取的密钥推出解密工具：Kaspersky 2023-03 更新针对基于泄露 Conti 源码变种的解密器；天融信等亦发布 Conti 解密工具。新变种仍需专属密钥。"
     },
     {
       "id": "revil-sodinokibi",
@@ -427,9 +481,9 @@
       "algorithm": "Salsa20/ChaCha20 + Curve25519 + 256 位 AES，RaaS 模式",
       "status": "partial",
       "engine": "external",
-      "tool": "No More Ransom 检索（部分主密钥已公开）",
+      "tool": "Bitdefender REvil 通用解密器（No More Ransom）",
       "url": "https://www.nomoreransom.org/en/decryption-tools.html",
-      "notes": "扩展名常为随机 6–10 位字符；2021 年 Kaseya 事件曾出现可获得万能解密密钥的窗口，部分变体已有公开解密工具。"
+      "notes": "扩展名常为随机 6–10 位字符。Bitdefender 与执法伙伴 2021-09-16 发布通用解密器，覆盖 2021-07-13 之前加密的受害者；2021-08 Kaseya 攻击的通用密钥在论坛泄露，但仅适用于该次攻击；重启后的新样本不再包含使通用解密成为可能的主密钥。"
     },
     {
       "id": "lockbit",
@@ -509,12 +563,12 @@
         "how_to_decrypt",
         "your network has been compromised"
       ],
-      "algorithm": "AES-256-CBC + RSA-2048，ChaCha20 变体",
+      "algorithm": "Salsa20 主密钥两段密钥流循环异或（v1–v4）；v5/Rust 改版改为 XChaCha20-Poly1305 + ECDH",
       "status": "partial",
       "engine": "external",
-      "tool": "Avast Hive Decryptor / No More Ransom",
-      "url": "https://www.avast.com/ransomware-decryption-tools",
-      "notes": "2023 年 1 月 FBI 渗透 Hive 服务器并公开主密钥，随后出现免费解密器（覆盖部分变体，以工具页面为准）。"
+      "tool": "KISA Hive v1–v4 恢复工具 / Avast Hive Decryptor / No More Ransom",
+      "url": "https://seed.kisa.or.kr/kisa/Board/133/detailView.do",
+      "notes": "v1–v4：10 MiB 主密钥按文件名偏移截取两段密钥流（0x100000 与 0x400 字节）循环异或生成 1 MiB EKS 再与文件异或，存在密钥流复用（arXiv:2202.08477，可用已知明文或 PDF/XLSX/HWP 文件签名建立异或方程组恢复约 95% 主密钥）；韩国 KISA 2022-06 发布免费恢复工具，FBI 2022-07 渗透行动取得密钥并于 2023-01 公开。边界：v2 仅 .w2tnk/.uj1ps 可解；2022-11-30 后的 Rust 改版（XChaCha20-Poly1305 + ECDH）原方法失效，社区 HiveV5_keystream_decryptor 仅针对 v5 早期。"
     },
     {
       "id": "darkside",
@@ -549,7 +603,8 @@
       "aliases": [
         "Babuk",
         "BabukLocker",
-        "Babyk"
+        "Babyk",
+        "Tortilla"
       ],
       "firstSeen": "2021-01",
       "extensions": [
@@ -566,9 +621,9 @@
       "algorithm": "ChaCha20 + ECDH (Curve25519) + AES，源码泄露后变体众多",
       "status": "partial",
       "engine": "external",
-      "tool": "No More Ransom 检索",
+      "tool": "Avast Babuk/Tortilla 解密器（与 Cisco Talos、荷兰警方合作，No More Ransom 分发）",
       "url": "https://www.nomoreransom.org/en/decryption-tools.html",
-      "notes": "2021 年源码泄露催生大量 Babuk 系变体（含 ESXi 版本）；少数变体有公开解密器。"
+      "notes": "2021-09 源码在俄语论坛泄露，压缩包内含 14 个按受害者区分的 ECDH-25519 私钥；2023–2024 的 Tortilla 变种沿用 2021 加密方案且所有受害者共用同一私钥（扩展名 .babyk，勒索信 How To Restore Your Files.txt），Avast 于 2024-01-09 更新 Babuk 解密器覆盖。其余 Babuk 系变体（含 ESXi 版本）无通用解密器。"
     },
     {
       "id": "clop",
@@ -1149,7 +1204,7 @@
       "engine": "external",
       "tool": "Avast Akira 解密器（仅旧变体）/ No More Ransom",
       "url": "https://www.avast.com/ransomware-decryption-tools",
-      "notes": "2023 年 Avast 发布过针对早期 Akira 变体（存有密钥的旧版本）的免费解密器；2024 后变体无解。"
+      "notes": "Windows 早期版本（文件间复用同一 ChaCha20 密钥流）由 Avast 于 2023-06-29 发布解密器，随后约三天内被修补；Linux 版曾用纳秒级计时器种子生成 Yarrow PRNG 密钥（1500 轮 SHA-256 + RSA-4096），2025-03 被 GPU 枚举时间戳攻破（akira-bruteforce），不到一周再次修补。2024 后新变体无解。"
     },
     {
       "id": "blackbasta",
@@ -1171,12 +1226,12 @@
         "black basta",
         "basta"
       ],
-      "algorithm": "ChaCha20 + RSA-4096 + Curve25519，间歇加密",
-      "status": "key",
+      "algorithm": "XChaCha20 + RSA，含零字节块 keystream 复用缺陷（2023-12 中旬前）",
+      "status": "partial",
       "engine": "external",
-      "tool": "无通用解密器",
-      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
-      "notes": "源自 Conti 成员；2025 年有内部聊天记录泄露，可能带来新的密钥线索。"
+      "tool": "SRLabs Black Basta Buster（仅 2022-11 至 2023-12 中旬样本）",
+      "url": "https://github.com/srlabs/black-basta-buster",
+      "notes": "源自 Conti 成员。XChaCha20 将文件内容与 64 字节 keystream 异或：文件中全零 64 字节块加密后即等于 keystream，SRLabs 据此发布 Black Basta Buster（decryptauto.py）。效果：<5000 字节不可恢复；5000 字节–1 GB 可完全恢复；>1 GB 前 5000 字节丢失；.basta 扩展的早期版本不适用；2023-12 中旬修复。2025 年另有内部聊天记录泄露。"
     },
     {
       "id": "rhysida",
@@ -1197,11 +1252,11 @@
         "criticalbreachdetected"
       ],
       "algorithm": "ChaCha20 + RSA-4096，间歇加密，Rust 编写",
-      "status": "key",
+      "status": "partial",
       "engine": "external",
-      "tool": "无通用解密器",
-      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
-      "notes": "勒索信为 CriticalBreachDetected.pdf；2024 年有厂商发布针对特定密钥泄露事件的解密器。"
+      "tool": "Avast Rhysida 解密器（2023-08，No More Ransom 分发）",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "勒索信为 CriticalBreachDetected.pdf；Avast（Gen Digital）2023-08 发布针对其加密实现缺陷与受影响变种的解密工具，使用方法以厂商博客与官方目录说明为准。"
     },
     {
       "id": "qilin",
@@ -1356,9 +1411,9 @@
       "algorithm": "早期 Go 版本用 AES + RSA（密钥加密在文件尾部）；2023 起转为纯数据窃取",
       "status": "partial",
       "engine": "external",
-      "tool": "Avast BianLian 解密器（旧 Go 版本）/ No More Ransom",
+      "tool": "Avast BianLian 解密器（2023-01-16，No More Ransom）",
       "url": "https://www.avast.com/ransomware-decryption-tools",
-      "notes": "Avast 于 2023 年发布针对早期 BianLian 变体的免费解密器。"
+      "notes": "Avast 2023-01-16 发布免费解密器：向导式选择扫描位置，提供一对原始/加密文件，枚举已知 BianLian 口令确定密钥后批量解密并默认备份；仅对已知变种有效（新变种可能需在硬盘中寻找勒索二进制，如 C:\\Windows\\TEMP\\mativ.exe）。间歇加密文件可尝试 White Phoenix 恢复部分 Office/PDF 内容。"
     },
     {
       "id": "blackmatter",
@@ -1692,11 +1747,11 @@
         "encrypted_files"
       ],
       "algorithm": "RSA-2048（后升 4096）+ AES-256，2019 年后版本改为非对称 + 随机扩展名",
-      "status": "partial",
+      "status": "free",
       "engine": "external",
-      "tool": "Kaspersky ShadeDecryptor / No More Ransom",
-      "url": "https://noransom.kaspersky.com/",
-      "notes": "2020 年作者停止分发并移交约 50 万个已用密钥的数据库，旧变体可用 Kaspersky 解密器（需联网获取密钥）。"
+      "tool": "Kaspersky ShadeDecryptor / shade-team/keys（75 万+ 密钥）",
+      "url": "https://github.com/shade-team/keys",
+      "notes": "2020-04 团伙在 GitHub 发布声明停止分发，并公开 75 万余个解密密钥、5 个主密钥、解密程序与说明（shade-team/keys，Kaspersky 验证有效并纳入 ShadeDecryptor）；覆盖 2014–2019 历史受害者。"
     },
     {
       "id": "rakhni",
@@ -1872,12 +1927,12 @@
         "chaos",
         "chaos ransomware"
       ],
-      "algorithm": "ChaCha20 + RSA-4096，.NET 编写，曾仿冒 Ryuk",
-      "status": "partial",
+      "algorithm": "AES-256-CBC；System.Random 生成 20 字符口令，经 Rfc2898DeriveBytes（1000 次迭代、静态盐）派生 key/iv，RSA-1024 封装会话密钥",
+      "status": "free",
       "engine": "external",
-      "tool": "No More Ransom 检索",
-      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
-      "notes": "2022 年作者被捕，部分密钥被查获；对应版本可解。"
+      "tool": "Truesec TSDecryptors（GPLv3，No More Ransom 分发）",
+      "url": "https://github.com/Truesec/TSDecryptors",
+      "notes": "C# 编写，源自 2021-06 Chaos Ransomware Builder；Onyx、Yashma/AstraLocker、Solidbit 均为其衍生。Truesec 分析系列变种并开源 GPLv3 解密器（TSDecryptors），亦发布于 No More Ransom；2022 年作者被捕部分密钥被查获。"
     },
     {
       "id": "synack",
@@ -2338,6 +2393,268 @@
       "tool": "No More Ransom 检索",
       "url": "https://www.nomoreransom.org/en/decryption-tools.html",
       "notes": "有简单的公开解密器。"
+    },
+    {
+      "id": "donex",
+      "name": "DoNex / DarkRace / Muse",
+      "aliases": [
+        "DoNex",
+        "DarkRace",
+        "Muse",
+        "DoNex (伪 LockBit 3.0)"
+      ],
+      "firstSeen": "2022-04",
+      "extensions": [
+        ".donex",
+        ".darkrace",
+        ".muse"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        "donex"
+      ],
+      "algorithm": "ChaCha20 + RSA-4096（CryptGenRandom 生成文件密钥），>1 MB 文件间歇加密",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Avast DoNex 解密器（No More Ransom 分发）",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "同一家族先后以 Muse、伪装 LockBit 3.0、DarkRace、DoNex 活动。Avast 发现其密码学方案弱点，2024-03 起与执法部门私下分发解密器，2024-07 公开（需管理员运行并提供一对原始/加密文件，建议选用尽可能大的样本）。"
+    },
+    {
+      "id": "esxiargs",
+      "name": "ESXiArgs",
+      "aliases": [
+        "ESXiArgs"
+      ],
+      "firstSeen": "2023-02",
+      "extensions": [],
+      "noteNames": [
+        "ransom.html",
+        "How to Restore Your Files.html"
+      ],
+      "noteMarkers": [
+        "esxiargs"
+      ],
+      "algorithm": "仅加密 ESXi 虚拟机配置文件（.vmx/.vmxf/.vmdk/.vmsd/.nvram），并为每个被加密文件生成 .args 元数据文件；无独立勒索扩展名",
+      "status": "partial",
+      "engine": "external",
+      "tool": "CISA/FBI ESXiArgs-Recover（重建配置文件）",
+      "url": "https://github.com/cisagov/ESXiArgs-Recover",
+      "notes": "利用 ESXi OpenSLP 漏洞（CVE-2021-21974）传播，只加密虚拟机配置文件，不加密磁盘数据本身；CISA 与 FBI 2023-02-08 发布恢复指南与开源脚本自动重建配置文件。部分加密文件也可用 White Phoenix 恢复。"
+    },
+    {
+      "id": "hakbit",
+      "name": "Hakbit",
+      "aliases": [
+        "Hakbit"
+      ],
+      "firstSeen": "2019-11",
+      "extensions": [
+        ".crypted"
+      ],
+      "noteNames": [
+        "HELP_ME_RECOVER_MY_FILES.txt"
+      ],
+      "noteMarkers": [
+        "hakbit",
+        "recover_my_files"
+      ],
+      "algorithm": "AES-256-CBC；key/iv 由 PBKDF2 派生（密钥硬编码于样本、盐已知，AES IV 保存在勒索信的用户 ID 中），会话密钥经 RSA 封装",
+      "status": "free",
+      "engine": "aes-key（PBKDF2 派生）",
+      "tool": "奇安信 RedDrip7/Hakbit_decryptor",
+      "url": "https://github.com/RedDrip7/Hakbit_decryptor",
+      "notes": "奇安信 2019-11 首发解密工具并开源：只需勒索信（用户 ID 内含 AES IV）与加密文件即可还原 key/iv 并解密。.crypted 扩展名与 Nemucod 重叠，请结合勒索信 HELP_ME_RECOVER_MY_FILES.txt 判断。"
+    },
+    {
+      "id": "wannaren",
+      "name": "WannaRen",
+      "aliases": [
+        "WannaRen"
+      ],
+      "firstSeen": "2020-04",
+      "extensions": [
+        ".wannaren"
+      ],
+      "noteNames": [
+        "想解密请看此文本.txt",
+        "想解密请看此图片.gif"
+      ],
+      "noteMarkers": [
+        "wannarenkey",
+        "wannaren"
+      ],
+      "algorithm": "RSA + AES（加密数据以 WannaRenkey 开头、WannaRen2 结尾）",
+      "status": "free",
+      "engine": "external",
+      "tool": "奇安信 RedDrip7/WannaRen_decryptor / 360 解密工具",
+      "url": "https://github.com/RedDrip7/WannaRen_decryptor",
+      "notes": "2020-04-09 作者公开 RSA 私钥，奇安信随即发布密码计算工具并开源解密器（RedDrip7/WannaRen_decryptor），360 安全卫士亦支持解密。"
+    },
+    {
+      "id": "lorenz",
+      "name": "Lorenz",
+      "aliases": [
+        "Lorenz"
+      ],
+      "firstSeen": "2021-04",
+      "extensions": [
+        ".lorenz"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        "lorenz"
+      ],
+      "algorithm": "AES-256-CBC + RSA-1024（每文件随机密钥）；实现存在结构缺陷",
+      "status": "partial",
+      "engine": "external",
+      "tool": "Tesorion Lorenz 解密器",
+      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
+      "notes": "Tesorion 2021-06 发布解密器（基于其加密实现 bug 与已知文件结构），仅对 Office 文档、PDF、部分图片与视频有效；该家族 bug 会导致大小为 48 字节整数倍的文件丢失末尾 48 字节，即使付款也无法恢复。"
+    },
+    {
+      "id": "onyx",
+      "name": "Onyx",
+      "aliases": [
+        "Onyx"
+      ],
+      "firstSeen": "2021-11",
+      "extensions": [
+        ".onyx"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        "onyx"
+      ],
+      "algorithm": "AES-256-CBC；System.Random 生成 20 字符口令，经 Rfc2898DeriveBytes（1000 次迭代、静态盐）派生 key/iv，RSA-1024 封装",
+      "status": "free",
+      "engine": "aes-key（PBKDF2 派生）",
+      "tool": "Truesec TSDecryptors（GPLv3，No More Ransom 分发）",
+      "url": "https://github.com/Truesec/TSDecryptors",
+      "notes": "Chaos 家族衍生。注意：Onyx 会把大于 2 MB 的文件直接覆盖为随机垃圾数据，这类文件无法恢复。"
+    },
+    {
+      "id": "solidbit",
+      "name": "Solidbit",
+      "aliases": [
+        "Solidbit"
+      ],
+      "firstSeen": "2022-05",
+      "extensions": [
+        ".solidbit"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        "solidbit"
+      ],
+      "algorithm": "AES-256-CBC；System.Random 生成 20 字符口令，经 Rfc2898DeriveBytes（1000 次迭代、静态盐）派生 key/iv",
+      "status": "free",
+      "engine": "aes-key（PBKDF2 派生）",
+      "tool": "Truesec TSDecryptors（GPLv3，No More Ransom 分发）",
+      "url": "https://github.com/Truesec/TSDecryptors",
+      "notes": "Chaos 家族衍生；Truesec 分析并开源 GPLv3 解密器（TSDecryptors），亦发布于 No More Ransom。"
+    },
+    {
+      "id": "yashma-astralocker",
+      "name": "Yashma / AstraLocker",
+      "aliases": [
+        "Yashma",
+        "AstraLocker"
+      ],
+      "firstSeen": "2022-05",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [
+        "yashma",
+        "astralocker"
+      ],
+      "algorithm": "AES-256-CBC；System.Random 生成 20 字符口令，经 Rfc2898DeriveBytes（1000 次迭代、静态盐）派生 key/iv",
+      "status": "free",
+      "engine": "aes-key（PBKDF2 派生）",
+      "tool": "Truesec TSDecryptors（GPLv3，No More Ransom 分发）",
+      "url": "https://github.com/Truesec/TSDecryptors",
+      "notes": "Chaos 家族衍生（AstraLocker 曾以恶意软件即服务形态分发）；Yashma 的加密扩展名由 Builder 自定义（常见为随机 4 字符），不能仅凭扩展名识别，需结合勒索信与样本判断。Truesec 开源解密器覆盖该系受影响变种（Chaos 系修复前版本）。"
+    },
+    {
+      "id": "wormhole",
+      "name": "WormHole",
+      "aliases": [
+        "WormHole"
+      ],
+      "firstSeen": "2024",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [
+        "wormhole"
+      ],
+      "algorithm": "AES-256-CBC；内置 RSA 公钥封装 key/iv 并写入勒索信",
+      "status": "free",
+      "engine": "external",
+      "tool": "奇安信勒索解密还原工具 / knownsec Decrypt-ransomware",
+      "url": "https://github.com/knownsec/Decrypt-ransomware",
+      "notes": "奇安信 2024-11 分析：AES-256-CBC，由内置 RSA 公钥封装 key/iv 写入勒索信；奇安信勒索解密还原工具已集成对应解密能力。"
+    },
+    {
+      "id": "snowsoul",
+      "name": "SnowSoul",
+      "aliases": [
+        "SnowSoul",
+        "Snow Soul"
+      ],
+      "firstSeen": "2025",
+      "extensions": [
+        ".snowsoul",
+        ".qinglong"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        "snowsoul"
+      ],
+      "algorithm": "AES-CBC；加密文件前 8 字节为 IV，尾部 344 字节为经 RSA 加密后再 Base64 的 AES 密钥",
+      "status": "free",
+      "engine": "aes-key",
+      "tool": "360 解密器",
+      "url": "https://www.360.cn/n/12798.html",
+      "notes": "360 安全 2025-11 分析：AES-CBC，加密文件前 8 字节为 IV，尾部 344 字节为经 RSA-2048 加密后再 Base64 的 AES 密钥（IV 与密钥直接取自文件本身），360 据此开发解密器并在多个受影响环境验证。2025-09 起在国内集中出现，已见 .snowsoul、.qinglong 与 5 位随机字符三类后缀，另有部分版本可解，以 360 工具说明为准。"
+    },
+    {
+      "id": "dot-live",
+      "name": ".LIVE",
+      "aliases": [
+        ".LIVE",
+        "LIVE ransomware"
+      ],
+      "firstSeen": "2024-02",
+      "extensions": [
+        ".live"
+      ],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "AES，使用固定 key/iv 数组",
+      "status": "free",
+      "engine": "aes-key",
+      "tool": "内置 aes-key（固定 IV）/ FreeBuf 公开的 Python 解密代码",
+      "url": "https://m.freebuf.com/articles/paper/391830.html",
+      "notes": "2024-02 大规模传播；加密使用固定 key/iv 数组，FreeBuf 分析给出可直接运行的 Python 解密代码，可用 aes-key（ivSource=fixed，按分析填入固定密钥与 IV）还原。"
+    },
+    {
+      "id": "lucker",
+      "name": "lucker",
+      "aliases": [
+        "lucker"
+      ],
+      "firstSeen": "2019",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [
+        "lucker"
+      ],
+      "algorithm": "AES（每次读取 16 字节加密）；密钥由时间戳种子生成的伪随机数派生",
+      "status": "partial",
+      "engine": "external",
+      "tool": "网盾安全公开的时间戳枚举解密方法",
+      "url": "https://www.201301.com/article/2435.html",
+      "notes": "网盾 2019-10 分析：以最早被加密文件的修改时间作为时间戳种子生成伪随机数，可据文件名中的用户标识比对确定种子，再向前枚举时间戳并用 PDF 文件头固定字节验证密钥；仅适用对应版本。"
     }
   ]
 }

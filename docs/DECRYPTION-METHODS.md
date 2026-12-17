@@ -1,12 +1,12 @@
 # 勒索加密方法与内置引擎详解
 
-本文档是 OpenUnlocker「加密方法与引擎」页面的文字版手册：先按 10 类加密方案说明密钥体系、已知解密思路与代表家族，再逐个说明 8 个内置引擎的全部参数、取值与典型用法。
+本文档是 OpenUnlocker「加密方法与引擎」页面的文字版手册：先按 16 类方法说明密钥体系、已知解密思路与代表家族（第 1–10 类按加密方案划分，第 11–16 类按“解密所依赖的弱点”划分，后者整理自《勒索软件解密方法整理》资料汇编，全部 144 项出处见 [RESOURCES.md](RESOURCES.md)），再逐个说明 8 个内置引擎的全部参数、取值与典型用法。
 
 > 阅读原则：**“可解”永远取决于密钥是否可恢复**（内存残留、私钥泄露、算法缺陷、已知明文对、弱口令），而不是工具本身。强加密（AES + RSA / ChaCha20 + Curve25519）没有捷径。
 
 ---
 
-## 一、10 类勒索加密方案
+## 一、16 类方法与加密方案
 
 ### 1. AES + RSA 混合加密（主流方案，`aes-rsa`）
 
@@ -87,6 +87,40 @@
 - **代表家族**：Petya、GoldenEye、NotPetya、Bad Rabbit（文件级为主）、部分擦除型 wiper。
 - **对应引擎**：外部工具（No More Ransom / 专用 Petya 解密器）。
 - **实操要点**：不要在未备份时随意写入磁盘；对 wiper 类先做磁盘镜像再尝试恢复；OpenUnlocker 只处理文件级数据，不直接写引导扇区。
+
+### 11. 密钥 / 主密钥直接获取（`key-disclosure`）
+
+- **思路**：解密能力来自密钥本身的暴露——执法缴获服务器私钥/主密钥、团伙退出公开密钥库、源码泄露带出私钥。按家族与版本维护可注入的主密钥、私钥或“受害者 ID—密钥”映射表，解密前用文件头尾特征校验密钥，并写清覆盖时间窗口。
+- **代表案例**：GandCrab v4–5.2（FBI 2019-07 通过 InfraGard 公开三组主密钥）、Shade/Troldesh（2020-04 作者公开 75 万+ 密钥，`shade-team/keys`）、REvil（Bitdefender 2021-09-16 通用解密器，仅 2021-07-13 之前样本）、Hive v1–v4（KISA 2022-06 工具、FBI 2022-07 行动）、LockBit 3.0（Europol 2024-02 联合执法工具）、Babuk/Tortilla（源码泄露含 14 个 ECDH 私钥）。
+- **对应引擎**：`rsa-unwrap` → `aes-key` / `rc4-key`；其余使用外部官方解密器。
+
+### 12. 伪随机数种子可预测（`prng-time-seed`）
+
+- **思路**：密钥由可预测的计时器值或弱 PRNG 派生。借助日志中的加密起止时间与文件修改时间缩小种子区间，再用 GPU（CUDA）枚举时间戳，并以已知文件头（如 `%PDF`）验证候选密钥。
+- **代表案例**：Akira Linux 版（纳秒级计时器作 Yarrow PRNG 种子，1500 轮 SHA-256 + RSA-4096；2025-03 被 `akira-bruteforce` 以 16 块 RTX 4090 约 10 小时攻破，数日内修补）、lucker（文件修改时间种子 + PDF 文件头验证）、Phobos（PBKDF2 与时间信息弱点，CERT Polska CUDA 概念验证）。
+- **对应引擎**：外部枚举工具；拿到密钥后用 `aes-key`。
+
+### 13. 间歇加密 / 部分加密的文件重建（`partial-encryption`）
+
+- **思路**：只加密头尾或间隔块，中间保留明文；无需密钥即可重建：对 PDF 流对象删除附加过滤器、拼接文本片段、逆转 hex 与 CMAP 混淆，对 ZIP 结构的 Office 文档重建可解析结构。
+- **代表案例**：BlackCat/ALPHV、Play、Qilin/Agenda、BianLian、DarkBit、ESXiArgs、DoNex（>1 MB）、Lorenz（48 字节整数倍文件末尾 48 字节永久丢失）、Onyx（>2 MB 被覆盖为随机数据）。
+- **对应工具**：CyberArk White Phoenix（开源）、CISA ESXiArgs-Recover（重建 ESXi 配置）。结果是“部分恢复”，应单独报告。
+
+### 14. 运行时密钥托管与行为止损（`runtime-key-escrow`）
+
+- **思路**：在加密发生时截获密钥并保存——PayBreak 钩住 `CryptEncrypt`/`CryptExport` 导出会话密钥、IV、模式并用用户公钥加密后写入只追加密钥库；PRNG 钩子保存随机值（Virus Bulletin 2025）；CryptoDrop/CryptoLock 以过滤驱动监测熵差并暂停可疑进程（实验中位损失约 10 个文件）。
+- **对应引擎**：无（属于事前防护，见指南页建议）；被及时阻断的加密更利于内存取证与部分恢复。
+
+### 15. 内存取证恢复密钥（`memory-forensics`）
+
+- **思路**：未重启且勒索进程仍存活时制作内存镜像，搜索生成 RSA 密钥的素数（Wannakey：XP；WanaKiwi：Win XP–Win7 / Server 2008 R2，内嵌 wanadecrypt），或搜索残留的 AES/RC4 会话密钥与 PEM 私钥。
+- **代表案例**：WannaCry（需 `wnry.exe`/`wcry.exe` 仍存活、未重启；Win10/2012 以后无效）；对已重启机器无效，窗口极短。
+- **对应引擎**：`pem-extract` → `rsa-unwrap`，或 `key-search`。
+
+### 16. 无密钥条件下的数据恢复与替代路径（`no-key-recovery`）
+
+- **思路**：卷影副本 / 系统还原点（`vssadmin list shadows`）、备份、反删除工具；ESXiArgs 用 CISA ESXiArgs-Recover 重建配置；对“先复制、加密副本、再删除原件”或只加密部分字节的样本，从磁盘残留找回部分数据（腾讯云鼎案例找回约六至七成设计图纸，文件前 150 KB 可能丢失，小文件难恢复）。
+- **结果定位**：属于“数据恢复”而非解密，应如实标注为部分恢复并说明原因。
 
 ---
 

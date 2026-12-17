@@ -35,6 +35,14 @@ public class DatabaseTests
     [InlineData(".gdcb", "gandcrab")]
     [InlineData(".xxx", "teslacrypt")]
     [InlineData(".hive", "hive")]
+    [InlineData(".donex", "donex")]
+    [InlineData(".darkrace", "donex")]
+    [InlineData(".wannaren", "wannaren")]
+    [InlineData(".lorenz", "lorenz")]
+    [InlineData(".snowsoul", "snowsoul")]
+    [InlineData(".qinglong", "snowsoul")]
+    [InlineData(".onyx", "onyx")]
+    [InlineData(".solidbit", "solidbit")]
     public void ExtensionLookup_IsCaseInsensitive(string ext, string expectedFamilyId)
     {
         var db = RansomwareDatabase.LoadDefault();
@@ -53,6 +61,27 @@ public class DatabaseTests
         var hit = RansomwareDatabase.LoadDefault().MatchNote("_readme.txt", "restore-my-files.txt ... you have to pay ...");
         Assert.NotEmpty(hit);
         Assert.Equal("stop-djvu", hit[0].Family.Id);
+    }
+
+    [Theory]
+    [InlineData("HELP_ME_RECOVER_MY_FILES.txt", "hakbit")]
+    [InlineData("想解密请看此文本.txt", "wannaren")]
+    [InlineData("How to Restore Your Files.html", "esxiargs")]
+    public void NoteDetection_CoversMaterialsFamilies(string fileName, string expectedFamilyId)
+    {
+        var db = RansomwareDatabase.LoadDefault();
+        var matches = db.MatchNote(fileName, null);
+        Assert.NotEmpty(matches);
+        Assert.Equal(expectedFamilyId, matches[0].Family.Id);
+    }
+
+    [Fact]
+    public void Methods_IncludeAttackSurfaceClassifications()
+    {
+        var db = RansomwareDatabase.LoadDefault();
+        Assert.True(db.Methods.Count >= 16, $"methods={db.Methods.Count}");
+        foreach (var id in new[] { "key-disclosure", "prng-time-seed", "partial-encryption", "runtime-key-escrow", "memory-forensics", "no-key-recovery" })
+            Assert.Contains(db.Methods, m => m.Id == id);
     }
 
     [Fact]

@@ -22,6 +22,7 @@ OpenUnlocker 由两个项目加一组测试组成，核心逻辑与界面严格�
 
 ### 模型（`Models/`）
 
+- 参考资料：`docs/RESOURCES.md`（144 项索引）与 `docs/references/`（资料汇编 docx 与 CSV 原文）为特征库与方法库的来源说明，不参与编译。
 - `RansomwareFamily`：特征库中的家族条目——`Id / Name / Aliases / FirstSeen / Extensions / NoteNames / NoteMarkers / Algorithm / Status / Engine / Tool / Url / Notes`；
 - `EncryptionMethod`：加密方案分类——`Id / Name / Scheme / Attack / Families / Engine / Notes`（另带 `xref` 中供 XAML 直接绑定的 `AttackLine / FamiliesLine / EngineLine`）；
 - `DecryptStatus`：`free / partial / key / none` 四个状态常量及中文标签（可免费解密 / 部分可解 / 需要专属密钥 / 暂无方案）；
@@ -80,13 +81,13 @@ OpenUnlocker 由两个项目加一组测试组成，核心逻辑与界面严格�
   - `ScanPage`：路径输入 + 浏览 + 开始扫描 → 进度 / 摘要 `InfoBar` / 建议 → 左右两栏（识别出的家族列表 + 发现明细列表）；
   - `DecryptPage`：五段卡片（① 文件引擎与密钥 ② 已知明文对 ③ 密钥恢复 ④ 待解密文件 ⑤ 输出与执行）；
   - `DatabasePage`：搜索框 + 状态下拉 + 左侧家族列表 + 右侧详情面板（未选中时显示空态提示）；
-  - `MethodsPage`：10 类加密方案列表 + 文件引擎列表 + 密钥恢复引擎列表；
+  - `MethodsPage`：16 类方法列表（10 类加密方案 + 6 类按攻击面归纳的获取/恢复方法）+ 文件引擎列表 + 密钥恢复引擎列表；
   - `GuidePage`：警告 `InfoBar` + 8 步流程时间线 + 外部资源卡片；
   - `AboutPage`：版本 / 许可 / 仓库 / 功能速览 / 资料来源 / 免责声明。
 
 ## 3. 测试（`tests/OpenUnlocker.Core.Tests`）
 
-xUnit（2.9.2）+ Microsoft.NET.Test.Sdk（17.11.1），共 45 个用例，分三个文件：
+xUnit（2.9.2）+ Microsoft.NET.Test.Sdk（17.11.1），共 57 个用例，分三个文件：
 
 - `EngineTests.cs`：特征库完整性、扩展名/勒索信匹配、通用文件名不误报；`FileSignatureInspector`；`key-search`（AES/RC4、raw 与 iv-prefix）、`rsa-unwrap`（PKCS#1 / OAEP）、`pem-extract`；
 - `CryptoEngineTests.cs`：AES 各模式与派生、RC4 标准向量与 drop、XOR 暴破（1/2 字节）、已知明文密钥流恢复（xor/add/sub）、`xor-keyed`；

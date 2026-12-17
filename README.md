@@ -18,7 +18,7 @@ OpenUnlocker 把「勒索软件识别 → 家族画像 → 免费解密器指引
 | **扫描与识别** | 选择磁盘或目录后只读遍历，按内置特征库（勒索扩展名 + 勒索信文件名 / 内容标记）识别家族，给出加密文件数、算法、可解状态、推荐工具与处置建议。 |
 | **解密与密钥恢复** | 5 个文件型解密引擎 + 3 个密钥恢复引擎，按所选引擎动态生成参数表单；结果写入独立输出目录并自动还原扩展名。 |
 | **勒索软件库** | 浏览、搜索、按可解状态筛选全部收录家族，查看别名、扩展名、勒索信特征、加密算法、解密状态、推荐工具与参考链接。 |
-| **加密方法与引擎** | 10 类勒索加密方案的密钥体系、已知解密思路（攻击面）、代表家族与对应引擎；同时列出 8 个内置引擎的全部参数说明。 |
+| **加密方法与引擎** | 16 类方法（10 类勒索加密方案 + 6 类按攻击面归纳的获取/恢复方法）的密钥体系、已知解密思路、代表家族与对应引擎；同时列出 8 个内置引擎的全部参数说明。 |
 | **应急恢复指南** | 从断网隔离、保留现场到尝试免费方案的 8 步标准处置流程，以及常用外部资源。 |
 | **关于** | 版本、协议、仓库地址、功能速览、资料来源与免责声明。 |
 
@@ -27,8 +27,8 @@ OpenUnlocker 把「勒索软件识别 → 家族画像 → 免费解密器指引
 勒索加密方法没有「全集」可以穷尽——每年都有新的家族和变种。更重要的是：**现代勒索软件（AES + RSA / ChaCha20 + Curve25519）在密码学上没有捷径**，没有密钥就不可能通过任何工具直接解密。因此 OpenUnlocker 的设计是：
 
 1. **内置可执行引擎**——覆盖所有存在已知弱点或已获得密钥材料的场景（XOR/ADD 短密钥、已知明文密钥流恢复、AES/RC4 已知密钥或口令、内存转储密钥搜索、RSA 私钥解包会话密钥、PEM 私钥提取）。
-2. **可扩展特征库**——把能公开查到的家族、扩展名、勒索信标记、算法、可解状态与免费工具链接集中到一个 JSON 里（当前 **81 个家族 / 162 个扩展名特征 / 10 类加密方案**），并诚实标注 `可免费解密 / 部分可解 / 需要专属密钥 / 暂无方案`，而不是把“解不了”的家族也写成支持。
-3. **外部免费工具指引**——对需要厂商专用解密器的家族（STOP/Djvu、TeslaCrypt、GandCrab、WannaCry、LockBit 等），直接给出 No More Ransom、Emsisoft、Avast、Kaspersky No Ransom、ID Ransomware 等官方入口。
+2. **可扩展特征库**——把能公开查到的家族、扩展名、勒索信标记、算法、可解状态与免费工具链接集中到一个 JSON 里（当前 **93 个家族 / 172 个扩展名特征 / 16 类方法**），并诚实标注 `可免费解密 / 部分可解 / 需要专属密钥 / 暂无方案`，而不是把“解不了”的家族也写成支持。
+3. **外部免费工具指引**——对需要厂商专用解密器的家族（STOP/Djvu、TeslaCrypt、GandCrab、WannaCry、LockBit 等），直接给出 No More Ransom、Emsisoft、Avast、Kaspersky No Ransom、KISA、CISA、ID Ransomware 等官方入口，以及 [docs/RESOURCES.md](docs/RESOURCES.md) 中整理的 144 项公开资料索引（官方目录、厂商分析、执法公告、学术论文、中文资料、37 个开源实现）。
 4. **开放扩展**——新增家族只需编辑 `ransomware-db.json`；新增解密算法只需实现 `IFileDecryptEngine` 接口并注册到 `EngineCatalog`（见 [CONTRIBUTING.md](CONTRIBUTING.md)）。
 
 ---
@@ -135,7 +135,7 @@ dotnet build src\OpenUnlocker.App\OpenUnlocker.App.csproj -c Release -p:Platform
 
 ### 4. 加密方法与引擎（MethodsPage）
 
-- 上半部分：10 类勒索加密方案的名称、加密方案（密钥体系）、解密思路（攻击面）、代表家族、对应引擎与备注；
+- 上半部分：16 类方法的名称、加密方案（密钥体系）、解密思路（攻击面）、代表家族、对应引擎与备注——前 10 类是加密方案分类（AES+RSA、Salsa20+RSA、ChaCha20+Curve25519、nonce 重用、RC4、XOR 短密钥、口令 KDF、AES-ECB、MBR 级加密等），后 6 类按“解密所依赖的弱点”归纳（密钥直接获取、PRNG 时间种子、间歇加密重建、运行时密钥托管、内存取证、无密钥数据恢复）；
 - 下半部分：5 个文件解密引擎与 3 个密钥恢复引擎，列出每个引擎的分类、是否需要密钥、功能说明与全部参数默认值。
 
 ### 5. 应急恢复指南（GuidePage）
@@ -187,14 +187,15 @@ dotnet build src\OpenUnlocker.App\OpenUnlocker.App.csproj -c Release -p:Platform
 
 | 指标 | 数值 |
 | --- | --- |
-| 收录家族 | 81 |
-| 去重扩展名特征 | 162 |
-| 加密方案分类 | 10 |
-| 状态：可免费解密（`free`） | 10 |
-| 状态：部分可解（`partial`） | 49 |
-| 状态：需要专属密钥（`key`） | 21 |
+| 收录家族 | 93 |
+| 去重扩展名特征 | 172 |
+| 方法与方案分类 | 16（10 类加密方案 + 6 类攻击面方法） |
+| 状态：可免费解密（`free`） | 20 |
+| 状态：部分可解（`partial`） | 54 |
+| 状态：需要专属密钥（`key`） | 18 |
 | 状态：暂无方案（`none`） | 1 |
 | 特征库更新日期 | 2026-12-17 |
+| 参考资料索引 | 144 项（[docs/RESOURCES.md](docs/RESOURCES.md)） |
 
 特征库是一份内嵌 JSON（`src/OpenUnlocker.Core/Data/ransomware-db.json`），结构示例：
 
@@ -234,8 +235,10 @@ OpenUnlocker/
 ├─ README.md
 ├─ CONTRIBUTING.md / SECURITY.md / CHANGELOG.md
 ├─ docs/
-│  ├─ DECRYPTION-METHODS.md     加密方案与各引擎参数详解
-│  └─ ARCHITECTURE.md           架构说明
+│  ├─ DECRYPTION-METHODS.md     16 类方法与各引擎参数详解
+│  ├─ ARCHITECTURE.md           架构说明
+│  ├─ RESOURCES.md              144 项参考资料索引（由 CSV 生成，含链接与要点）
+│  └─ references/               资料汇编原文（docx）与资料索引原始 CSV
 ├─ .github/workflows/build.yml  Windows CI：测试 Core + 构建 WinUI3 应用
 ├─ src/
 │  ├─ OpenUnlocker.Core/        跨平台纯托管核心库（net8.0）
@@ -252,7 +255,7 @@ OpenUnlocker/
 │     ├─ Pages/                 ScanPage / DecryptPage / DatabasePage / MethodsPage / GuidePage / AboutPage
 │     ├─ ViewModels/            ObservableObject、Scan/Decrypt/Database ViewModel、条目 ViewModel
 │     └─ Services/PickerService 文件/文件夹选择器（WinRT 初始化窗口句柄）
-└─ tests/OpenUnlocker.Core.Tests/  xUnit 45 项测试（引擎、服务、特征库）
+└─ tests/OpenUnlocker.Core.Tests/  xUnit 57 项测试（引擎、服务、特征库）
 ```
 
 ---
@@ -263,9 +266,9 @@ OpenUnlocker/
 dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Release
 ```
 
-当前 45 个测试全部通过，覆盖：
+当前 57 个测试全部通过，覆盖：
 
-- 特征库完整性（81 家族、扩展名/勒索信匹配、通用文件名不误报、JSON 必填字段）；
+- 特征库完整性（93 家族、扩展名/勒索信匹配、通用文件名不误报、JSON 必填字段）、新增家族（DoNex、WannaRen、Lorenz、SnowSoul、Onyx、Solidbit、Hakbit、ESXiArgs）与方法库 16 类校验；
 - `aes-key`（CBC/ECB/CFB/CTR、128/256 位、多派生方式、IV 前缀/固定、PKCS7/无填充）；
 - `rc4-key`（含经典 `Key`/`Plaintext` → `BBF316E8D940AF0AD3` 向量、drop 参数）；
 - `xor-bruteforce` / `xor-keyed` / `keystream-recovery`（XOR/ADD/SUB、已知明文恢复重复密钥流）；
@@ -273,6 +276,28 @@ dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Rele
 - `DecryptService`（输出目录不覆盖、重名追加 `.restored`、剥离勒索扩展名、失败/跳过统计）；
 - `FileScanner`（只读扫描、隐藏文件、勒索信与加密文件识别）；
 - `RecoveryGuide`。
+
+---
+
+## 资料汇编与参考索引
+
+仓库的 `docs/references/` 收录了两份配套资料，`docs/RESOURCES.md` 是可直接检索的 Markdown 版索引：
+
+- **《勒索软件解密方法整理——面向开源勒索解密工具开发的资料汇编》**（`docs/references/ransomware-decryption-methods-2026-12.docx`）：按“解密所依赖的弱点类型”归纳为五类方法，并给出 17 个典型家族的加密结构、公开弱点、可用工具与边界，以及面向开源解密工具的开发建议（识别 → 密钥恢复 → 文件重建 → 执行与验证 → 报告与回滚）。
+- **资料索引 144 项**（`docs/references/decryption-resources-144.csv` → `docs/RESOURCES.md`）：官方项目与工具目录 18、技术分析/解密原理与公告 41、执法行动与政府指南 17、学术论文与研究 16、中文资料 15、开源实现与代码资料 37。
+
+据此，OpenUnlocker 的特征库补充并修订了以下内容：
+
+| 攻击面方法（Methods 页后 6 类） | 代表家族 / 工具 | 与 OpenUnlocker 的关系 |
+| --- | --- | --- |
+| 密钥 / 主密钥直接获取 | GandCrab v4–5.2、Shade、REvil、Hive v1–v4、LockBit 3.0、Babuk/Tortilla | `rsa-unwrap`（PEM 私钥解包）+ `aes-key`/`rc4-key`；其余用官方解密器 |
+| 伪随机数种子可预测 | Akira（Linux 版时间戳种子）、lucker、Phobos | 外部 GPU 枚举工具（akira-bruteforce 等）；拿到密钥后用 `aes-key` |
+| 间歇加密 / 部分加密重建 | BlackCat/ALPHV、Play、Qilin、BianLian、DoNex、Lorenz、ESXiArgs | 外部 White Phoenix、CISA ESXiArgs-Recover；结果标注为“部分恢复” |
+| 运行时密钥托管与止损 | PayBreak、PRNG 钩子、CryptoDrop/CryptoLock | 事前防护方案，指南中作为建议 |
+| 内存取证恢复密钥 | WannaCry（WanaKiwi）、通用会话密钥残留 | `pem-extract` → `rsa-unwrap`、`key-search` |
+| 无密钥数据恢复 | 卷影副本 / 备份、ESXiArgs 配置重建 | 指南优先建议备份与快照恢复 |
+
+本次新增或修订的家族包括：DoNex / DarkRace / Muse、ESXiArgs、Hakbit、WannaRen、Lorenz、Onyx、Solidbit、Yashma / AstraLocker、WormHole、SnowSoul、.LIVE、lucker，以及 Hive、Akira、Black Basta、Babuk（含 Tortilla）、BianLian、Rhysida、Chaos、GandCrab、REvil、Shade/Troldesh、WannaCry、Conti、STOP/Djvu 等条目的状态、工具、链接与适用边界说明。
 
 ---
 

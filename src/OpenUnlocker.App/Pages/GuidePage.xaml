@@ -66,8 +66,28 @@
                         <Run Text="https://noransom.kaspersky.com/" />
                     </TextBlock>
                     <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
-                        <Run Text="· WanaKiwi（WannaCry 内存私钥恢复，Win7/2008）：" FontWeight="SemiBold" />
+                        <Run Text="· No More Ransom 中文目录：" FontWeight="SemiBold" />
+                        <Run Text="https://www.nomoreransom.org/zh/decryption-tools.html" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· WanaKiwi（WannaCry 内存私钥恢复，未重启的 Win XP–Win7/2008 R2）：" FontWeight="SemiBold" />
                         <Run Text="https://github.com/gentilkiwi/wanakiwi" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· CyberArk White Phoenix（间歇加密的 PDF / Office 部分恢复）：" FontWeight="SemiBold" />
+                        <Run Text="https://github.com/cyberark/White-Phoenix" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· CISA/FBI ESXiArgs-Recover（重建被加密的 ESXi 虚拟机配置）：" FontWeight="SemiBold" />
+                        <Run Text="https://github.com/cisagov/ESXiArgs-Recover" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· KISA 恢复工具资料室（Hive v1–v4 等）：" FontWeight="SemiBold" />
+                        <Run Text="https://seed.kisa.or.kr/kisa/Board/133/detailView.do" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
+                        <Run Text="· 更多资料（144 项索引与《勒索软件解密方法整理》）：" FontWeight="SemiBold" />
+                        <Run Text="见仓库 docs/RESOURCES.md 与 docs/references/" />
                     </TextBlock>
                 </StackPanel>
             </Border>
