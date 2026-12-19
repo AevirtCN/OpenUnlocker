@@ -1,5 +1,10 @@
 # OpenUnlocker
 
+[![Release](https://img.shields.io/github/v/release/AevirtCN/OpenUnlocker?label=release)](https://github.com/AevirtCN/OpenUnlocker/releases/latest)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Build](https://github.com/AevirtCN/OpenUnlocker/actions/workflows/build.yml/badge.svg)](https://github.com/AevirtCN/OpenUnlocker/actions/workflows/build.yml)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)](https://github.com/AevirtCN/OpenUnlocker/releases/latest)
+
 **开源、本地运行、只读扫描的 Windows 勒索文件解密工具箱（WinUI 3）。**
 
 OpenUnlocker 把「勒索软件识别 → 家族画像 → 免费解密器指引 → 内置引擎解密 / 密钥恢复 → 应急流程」放进同一个桌面工具里，所有分析都在本机完成，不联网、不遥测、绝不覆盖加密原件。
@@ -8,6 +13,21 @@ OpenUnlocker 把「勒索软件识别 → 家族画像 → 免费解密器指引
 - 平台：Windows 10 1809+ / Windows 11（x64、x86、ARM64）
 - 技术栈：**WinUI 3**（Windows App SDK 1.6，.NET 8）+ 跨平台纯托管核心库 `OpenUnlocker.Core`
 - 仓库：GitHub <https://github.com/AevirtCN/OpenUnlocker> ｜ Gitee <https://gitee.com/aevirtcn/OpenUnlocker>
+
+---
+
+## 下载成品（免安装）
+
+不想自己编译？直接下载编译好的发布包，**解压后双击 `OpenUnlocker.exe` 即可运行**——已内置 Windows App SDK，无需另装运行时。
+
+| 下载渠道 | 链接 |
+| --- | --- |
+| **GitHub Releases（推荐）** | [`OpenUnlocker-v1.0.2-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.2/OpenUnlocker-v1.0.2-win-x64.zip) |
+| **Gitee 发行版（国内）** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.2> |
+
+> - 系统要求：Windows 10 1809（17763）及以上 / Windows 11，x64。
+> - 首次运行 SmartScreen 可能提示“未知发布者”——本程序未购买代码签名证书，点「更多信息 → 仍要运行」即可；所有源码公开在仓库内，也可以按下文自行编译。
+> - 请把程序解压到**未被加密的分区**运行，先用少量样本验证，确认输出无误再批量处理。
 
 ---
 
@@ -35,7 +55,13 @@ OpenUnlocker 把「勒索软件识别 → 家族画像 → 免费解密器指引
 
 ## 截图与界面
 
-> 主窗口为 WinUI 3 `NavigationView` 布局：左侧六个导航项（扫描 / 解密 / 库 / 方法 / 指南 / 关于），页面随窗口自适应，支持浅色 / 深色主题。
+> 主窗口为 WinUI 3 `NavigationView` 布局：左侧六个导航项（扫描 / 解密 / 库 / 方法 / 指南 / 关于），页面随窗口自适应，支持浅色 / 深色主题。以下均为程序真实运行时截图。
+
+| 扫描与识别：只读遍历并识别家族 | 解密与密钥恢复：真实还原文件 |
+| --- | --- |
+| ![扫描与识别](docs/assets/screenshot-scan.png) | ![解密结果](docs/assets/screenshot-decrypt.png) |
+
+![深色主题 · 勒索软件库](docs/assets/screenshot-database-dark.png)
 
 ---
 

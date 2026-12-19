@@ -17,7 +17,7 @@
                     BorderBrush="{StaticResource CardStrokeBrush}" BorderThickness="1" CornerRadius="8" Padding="16,14">
                 <StackPanel Spacing="6">
                     <TextBlock Text="版本与许可" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="版本：1.0.0" FontSize="12" />
+                    <TextBlock x:Name="VersionText" FontSize="12" />
                     <TextBlock Text="开源协议：GNU Affero General Public License v3.0（AGPL-3.0）" FontSize="12" />
                     <TextBlock Text="您可以在 AGPL-3.0 条款下自由使用、复制、修改和分发本软件；若分发修改版本或通过网络提供本软件的功能，必须以相同协议公开完整对应源码。本软件不提供任何担保，详见仓库中的 LICENSE 文件。"
                                FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

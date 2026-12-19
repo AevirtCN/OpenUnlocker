@@ -10,5 +10,7 @@ public sealed partial class AboutPage : Page
     public AboutPage()
     {
         InitializeComponent();
+        var v = typeof(AboutPage).Assembly.GetName().Version;
+        VersionText.Text = v is null ? "版本：未知" : $"版本：{v.Major}.{v.Minor}.{v.Build}";
     }
 }
