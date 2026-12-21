@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>12</LangVersion>
+    <Version>1.0.3</Version>
     <RootNamespace>OpenUnlocker.Core</RootNamespace>
     <AssemblyName>OpenUnlocker.Core</AssemblyName>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>

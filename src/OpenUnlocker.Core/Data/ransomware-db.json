@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-17",
+  "updated": "2026-12-21",
   "attribution": "特征库由 OpenUnlocker 社区维护，数据综合公开的勒索软件分析报告、No More Ransom / Emsisoft / Avast / Kaspersky / KISA / CISA 等官方目录与解密器支持列表，以及《勒索软件解密方法整理》（2026-12，144 项资料汇编）整理；解密能力以各厂商页面实时说明为准。",
   "methods": [
     {
@@ -714,9 +714,9 @@
       "algorithm": "AES-256 + RSA-2048（源自 Dharma 源码）",
       "status": "partial",
       "engine": "external",
-      "tool": "No More Ransom 检索（部分变体）",
-      "url": "https://www.nomoreransom.org/en/decryption-tools.html",
-      "notes": "变体极多（通过邮件传播，扩展名与联系人随机）；偶有密钥泄露变体可解。"
+      "tool": "No More Ransom — Phobos / 8base 解密器",
+      "url": "https://www.nomoreransom.org/zh/index.html",
+      "notes": "变体极多（通过邮件传播，扩展名与联系人随机）；偶有密钥泄露变体可解。 No More Ransom 目录后续已上线 Phobos / 8base 专用解密器，按变体区分适用性。"
     },
     {
       "id": "ctb-locker",
@@ -2655,6 +2655,111 @@
       "tool": "网盾安全公开的时间戳枚举解密方法",
       "url": "https://www.201301.com/article/2435.html",
       "notes": "网盾 2019-10 分析：以最早被加密文件的修改时间作为时间戳种子生成伪随机数，可据文件名中的用户标识比对确定种子，再向前枚举时间戳并用 PDF 文件头固定字节验证密钥；仅适用对应版本。"
+    },
+    {
+      "id": "atomsilo",
+      "name": "AtomSilo / LockFile",
+      "aliases": [
+        "AtomSilo",
+        "LockFile",
+        "AtomSilo Ransomware",
+        "LockFile Ransomware"
+      ],
+      "firstSeen": "2021-10",
+      "extensions": [
+        ".atomsilo",
+        ".lockfile"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        "atomsilo",
+        "lockfile",
+        "your files are encrypted and leaked"
+      ],
+      "algorithm": "ChaCha20 加密文件、Curve25519 封装密钥后追加在文件尾部（据公开逆向分析）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Avast Decryption Tool for AtomSilo & LockFile",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "Avast 免费解密器同时覆盖 AtomSilo 与 LockFile 两个变体。每个加密目录内会出现 README-FILE-<计算机名>-<数字>.hta 或 LOCKFILE-README-<计算机名>-<数字>.hta 勒索信，可据此辅助识别。解密前建议复制样本，并可先用本工具 key-search 引擎在内存转储中尝试提取密钥。"
+    },
+    {
+      "id": "btcware",
+      "name": "BTCWare",
+      "aliases": [
+        "BTCWare",
+        "BTCWare Ransomware"
+      ],
+      "firstSeen": "2017-03",
+      "extensions": [
+        ".btcware",
+        ".cryptobyte",
+        ".cryptowin",
+        ".theva",
+        ".onyon"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        "btcware"
+      ],
+      "algorithm": "AES 加密文件 + RSA 公钥封装密钥（多代变体，据公开分析）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Avast Decryption Tool for BTCWare",
+      "url": "https://www.avast.com/ransomware-decryption-tools",
+      "notes": "2017-03 出现，随后衍生出多个变体，扩展名包括 .btcware / .cryptobyte / .cryptowin / .theva / .onyon 等；Avast 免费解密器针对该家族发布，适用性以 Avast 页面说明为准。变体常带 .onion 联系地址勒索信，注意与其它使用通用扩展名的家族区分。"
+    },
+    {
+      "id": "paradise",
+      "name": "Paradise",
+      "aliases": [
+        "Paradise",
+        "Paradise Ransomware",
+        "Paradise RaaS"
+      ],
+      "firstSeen": "2017-09",
+      "extensions": [
+        ".paradise",
+        ".2k19sys",
+        ".2ksys19",
+        ".p3rf0rm4",
+        ".exploit",
+        ".immortal",
+        ".sambo",
+        ".fc"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        "paradise"
+      ],
+      "algorithm": "Salsa20 加密文件 + RSA-1024 封装密钥；文件名常插入随机串与联系邮箱（_随机串_{邮箱}.扩展名）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Emsisoft Decryptor for Paradise",
+      "url": "https://www.emsisoft.com/en/blog/34540/emsisoft-releases-new-decryptor-for-paradise-ransomware/",
+      "notes": "Emsisoft 于 2019-10 发布免费解密器，需要提供一对「加密文件 + 同大小的原始明文文件」（均不小于 20 KB）以重建密钥；已知扩展名 50 余种（.paradise / .2k19sys / .p3rf0rm4 / .exploit / .immortal / .sambo / .FC 等）。后续新变体可能修复缺陷而不再适用，可先用本工具 keystream 类引擎排查是否存在密钥流复用。"
+    },
+    {
+      "id": "8base",
+      "name": "8base",
+      "aliases": [
+        "8base",
+        "8Base"
+      ],
+      "firstSeen": "2022-04",
+      "extensions": [
+        ".8base"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        "8base"
+      ],
+      "algorithm": "沿用 Phobos 载荷：AES-256 加密文件、RSA 封装每文件密钥，并追加原文件尾部数据",
+      "status": "partial",
+      "engine": "external",
+      "tool": "No More Ransom — Phobos / 8base 解密器",
+      "url": "https://www.nomoreransom.org/zh/index.html",
+      "notes": "No More Ransom 目录已列出 Phobos / 8base 解密器；8base 是 2022–2025 活跃的 RaaS 团伙（2025 年遭执法打击并出现数据泄露），不同批次样本差异大，并非全部适用。建议先用 ID Ransomware / No More Ransom 上传样本确认，再尝试本工具 key-search / shortkey-bruteforce 引擎。"
     }
   ]
 }

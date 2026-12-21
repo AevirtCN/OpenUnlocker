@@ -17,12 +17,13 @@ public sealed class RsaKeyUnwrapEngine : IKeyRecoveryEngine
     public string Id => "rsa-unwrap";
     public string Name => "RSA 私钥解包会话密钥";
     public string Description =>
-        "输入被 RSA 加密的会话密钥块（通常位于加密文件尾部/头部，或 PersonalID.txt 等文件中）以及对应的 PEM 私钥，" +
-        "按 PKCS#1 v1.5 或 OAEP 解出对称密钥，再配合 AES/RC4 引擎还原文件。";
+        "输入被 RSA 加密的会话密钥块（通常位于加密文件尾部/头部，或 PersonalID.txt 等文件中）以及对应的 PEM / DER 私钥，" +
+        "按 PKCS#1 v1.5 或 OAEP（SHA-1/256/512）解出对称密钥，再配合 AES/RC4/ChaCha20 等引擎还原文件。" +
+        "默认 auto 会依次尝试全部填充方案，无需事先知道勒索软件用的是哪一种。";
 
     public IReadOnlyList<EngineOption> Options { get; } = new[]
     {
-        new EngineOption { Key = "padding", Label = "RSA 填充", DefaultValue = "pkcs1", Choices = new[] { "pkcs1", "oaep-sha1", "oaep-sha256", "oaep-sha512" } },
+        new EngineOption { Key = "padding", Label = "RSA 填充", DefaultValue = "auto", Choices = new[] { "auto", "pkcs1", "oaep-sha1", "oaep-sha256", "oaep-sha512" }, Help = "auto：依次尝试 pkcs1 → oaep-sha1 → oaep-sha256 → oaep-sha512" },
     };
 
     public EngineResult Recover(byte[] material, EngineRequest request)
@@ -42,7 +43,11 @@ public sealed class RsaKeyUnwrapEngine : IKeyRecoveryEngine
             else
             {
                 var der = Hex.Parse(text);
-                if (der == null) return EngineResult.Fail("私钥既不是 PEM 文本，也不是合法的十六进制 DER");
+                if (der == null)
+                {
+                    try { der = Convert.FromBase64String(text); } catch (FormatException) { der = null; }
+                }
+                if (der == null || der.Length == 0) return EngineResult.Fail("私钥既不是 PEM 文本，也不是合法的十六进制 / Base64 DER");
                 try { rsa.ImportPkcs8PrivateKey(der, out _); }
                 catch (CryptographicException) { rsa.ImportRSAPrivateKey(der, out _); }
             }
@@ -52,26 +57,36 @@ public sealed class RsaKeyUnwrapEngine : IKeyRecoveryEngine
             return EngineResult.Fail("无法解析私钥：" + ex.Message);
         }
 
-        var paddingName = request.GetOption("padding", "pkcs1").ToLowerInvariant();
-        var padding = paddingName switch
+        var paddingName = request.GetOption("padding", "auto").ToLowerInvariant();
+        var candidates = paddingName switch
         {
-            "pkcs1" => RSAEncryptionPadding.Pkcs1,
-            "oaep-sha1" => RSAEncryptionPadding.OaepSHA1,
-            "oaep-sha256" => RSAEncryptionPadding.OaepSHA256,
-            "oaep-sha512" => RSAEncryptionPadding.OaepSHA512,
-            _ => null
+            "pkcs1" => new[] { ("pkcs1", RSAEncryptionPadding.Pkcs1) },
+            "oaep-sha1" => new[] { ("oaep-sha1", RSAEncryptionPadding.OaepSHA1) },
+            "oaep-sha256" => new[] { ("oaep-sha256", RSAEncryptionPadding.OaepSHA256) },
+            "oaep-sha512" => new[] { ("oaep-sha512", RSAEncryptionPadding.OaepSHA512) },
+            "auto" => new[]
+            {
+                ("pkcs1", RSAEncryptionPadding.Pkcs1), ("oaep-sha1", RSAEncryptionPadding.OaepSHA1),
+                ("oaep-sha256", RSAEncryptionPadding.OaepSHA256), ("oaep-sha512", RSAEncryptionPadding.OaepSHA512),
+            },
+            _ => Array.Empty<(string, RSAEncryptionPadding)>(),
         };
-        if (padding == null) return EngineResult.Fail("RSA 填充只能是 pkcs1 / oaep-sha1 / oaep-sha256 / oaep-sha512");
+        if (candidates.Length == 0) return EngineResult.Fail("RSA 填充只能是 auto / pkcs1 / oaep-sha1 / oaep-sha256 / oaep-sha512");
 
-        try
+        foreach (var (name, padding) in candidates)
         {
-            var key = rsa.Decrypt(material, padding);
-            return EngineResult.OkKey(key, $"RSA 解包成功（{paddingName}，模数 {rsa.KeySize} 位），得到 {key.Length} 字节（{key.Length * 8} 位）会话密钥：{Hex.ToHex(key)}");
+            try
+            {
+                var key = rsa.Decrypt(material, padding);
+                var how = paddingName == "auto" ? $"{name}，自动尝试" : name;
+                return EngineResult.OkKey(key, $"RSA 解包成功（{how}，模数 {rsa.KeySize} 位），得到 {key.Length} 字节（{key.Length * 8} 位）会话密钥：{Hex.ToHex(key)}");
+            }
+            catch (CryptographicException)
+            {
+                // 尝试下一种填充
+            }
         }
-        catch (CryptographicException)
-        {
-            return EngineResult.Fail($"RSA 解包失败：密文长度 {material.Length} 字节、填充 {paddingName} 与私钥（{rsa.KeySize} 位）不匹配，或私钥不对应");
-        }
+        return EngineResult.Fail($"RSA 解包失败：密文长度 {material.Length} 字节、填充 {paddingName} 与私钥（{rsa.KeySize} 位）不匹配，或私钥不对应");
     }
 }
 
@@ -94,8 +109,8 @@ public sealed class KeySearchEngine : IKeyRecoveryEngine
         new EngineOption { Key = "keySizes", Label = "候选密钥长度（字节，逗号分隔）", DefaultValue = "32,16,24" },
         new EngineOption { Key = "step", Label = "滑动步长（字节）", DefaultValue = "16", Choices = new[] { "16", "8", "4", "1" } },
         new EngineOption { Key = "algorithms", Label = "尝试算法", DefaultValue = "aes", Choices = new[] { "aes", "aes,rc4", "rc4" } },
-        new EngineOption { Key = "cipherLayout", Label = "样本密文布局", DefaultValue = "raw", Choices = new[] { "raw", "iv-prefix" },
-            Help = "raw：样本首块可直接用 ECB 解密（ECB 或 IV 全零的 CBC）；iv-prefix：样本前 16 字节为 CBC 的 IV" },
+        new EngineOption { Key = "cipherLayout", Label = "样本密文布局", DefaultValue = "raw", Choices = new[] { "raw", "iv-prefix", "iv-suffix" },
+            Help = "raw：样本首块可直接用 ECB 解密（ECB 或 IV 全零的 CBC）；iv-prefix：样本前 16 字节为 CBC 的 IV；iv-suffix：样本末尾 16 字节为 CBC 的 IV" },
         new EngineOption { Key = "startOffset", Label = "起始偏移（字节）", DefaultValue = "0" },
         new EngineOption { Key = "maxScanMb", Label = "最大扫描 MB（0 = 全部）", DefaultValue = "64" },
     };
@@ -108,9 +123,13 @@ public sealed class KeySearchEngine : IKeyRecoveryEngine
             return EngineResult.Fail("需要提供加密文件样本（至少 32 字节，建议 64 字节以上）");
         var hint = request.KnownPlaintext is { Length: > 0 } ? request.KnownPlaintext : null;
 
-        var ivPrefix = request.GetOption("cipherLayout", "raw").Equals("iv-prefix", StringComparison.OrdinalIgnoreCase);
-        var iv = ivPrefix ? cipher.AsSpan(0, 16).ToArray() : null;
-        var body = ivPrefix ? cipher[16..] : cipher;
+        var layout = request.GetOption("cipherLayout", "raw").ToLowerInvariant();
+        if (layout is not ("raw" or "iv-prefix" or "iv-suffix"))
+            return EngineResult.Fail("样本密文布局只能是 raw / iv-prefix / iv-suffix");
+        var ivPrefix = layout == "iv-prefix";
+        var ivSuffix = layout == "iv-suffix";
+        var iv = ivPrefix ? cipher.AsSpan(0, 16).ToArray() : ivSuffix ? cipher.AsSpan(cipher.Length - 16, 16).ToArray() : null;
+        var body = ivPrefix ? cipher[16..] : ivSuffix ? cipher[..^16] : cipher;
 
         var keySizes = (request.GetOption("keySizes", "32,16,24"))
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -318,6 +337,8 @@ public static class EngineCatalog
         new XorKeyedEngine(),
         new AesKeyEngine(),
         new Rc4KeyEngine(),
+        new StreamCipherEngine(),
+        new XteaEngine(),
     };
 
     private static readonly IKeyRecoveryEngine[] KeyEnginesArray =
@@ -330,8 +351,13 @@ public static class EngineCatalog
     public static IReadOnlyList<IFileDecryptEngine> FileEngines => FileEnginesArray;
     public static IReadOnlyList<IKeyRecoveryEngine> KeyEngines => KeyEnginesArray;
 
-    public static IFileDecryptEngine? FindFileEngine(string? id) =>
-        string.IsNullOrEmpty(id) ? null : FileEnginesArray.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
+    public static IFileDecryptEngine? FindFileEngine(string? id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        // 兼容旧 ID：v1.0.2 及以前短密钥暴力破解引擎叫 xor-bruteforce
+        if (string.Equals(id, XorBruteForceEngine.LegacyEngineId, StringComparison.OrdinalIgnoreCase)) id = XorBruteForceEngine.EngineId;
+        return FileEnginesArray.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
+    }
 
     public static IKeyRecoveryEngine? FindKeyEngine(string? id) =>
         string.IsNullOrEmpty(id) ? null : KeyEnginesArray.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));

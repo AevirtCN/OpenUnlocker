@@ -45,7 +45,7 @@
                     </TextBlock>
                     <TextBlock FontSize="12" TextWrapping="Wrap">
                         <Run FontWeight="SemiBold" Text="2. 解密与密钥恢复：" />
-                        <Run Text="文件型引擎包括 XOR 暴力破解（1–2 字节）、已知明文密钥流恢复、XOR/ADD 已知密钥、AES（CBC/ECB/CFB/CTR，多派生方式）与 RC4；密钥恢复引擎包括内存转储密钥搜索、RSA 私钥解包会话密钥与 PEM 私钥提取。所有输出写入独立目录并自动去掉勒索扩展名。" />
+                        <Run Text="文件型引擎包括短密钥暴力破解（1–3 字节 XOR/ADD/SUB）、已知明文密钥流恢复、XOR/ADD/SUB 已知密钥、AES（CBC/ECB/CFB/CTR，多派生方式与 HiddenTear 预设）、RC4、ChaCha20/XChaCha20/Salsa20 流密码与 TEA/XTEA/XXTEA；密钥恢复引擎包括内存转储密钥搜索、RSA 私钥解包会话密钥（自动尝试填充）与 PEM 私钥提取。所有输出写入独立目录并自动去掉勒索扩展名；批量解密支持多核并行，命令行工具 ou 支持导出 Markdown/JSON 报告。" />
                     </TextBlock>
                     <TextBlock FontSize="12" TextWrapping="Wrap">
                         <Run FontWeight="SemiBold" Text="3. 勒索软件库：" />

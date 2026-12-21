@@ -323,3 +323,92 @@ public class ScannerAndServiceTests : IDisposable
         Assert.True(RecoveryGuide.GeneralSteps.Count >= 6);
     }
 }
+public class ParallelDecryptV103Tests : IDisposable
+{
+    private readonly string _root;
+
+    public ParallelDecryptV103Tests()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "openunlocker-v103-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_root);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, true); } catch { /* 忽略清理失败 */ }
+    }
+
+    [Fact]
+    public void ParallelDecrypt_RestoresAllFiles_KeepsOrder_AndAvoidsNameCollisions()
+    {
+        const byte key = 0x5A;
+        var dirA = Path.Combine(_root, "a");
+        var dirB = Path.Combine(_root, "b");
+        Directory.CreateDirectory(dirA);
+        Directory.CreateDirectory(dirB);
+        var plainA = Encoding.ASCII.GetBytes("%PDF-1.7\nDocument A body " + new string('a', 40));
+        var plainB = Encoding.ASCII.GetBytes("%PDF-1.7\nDocument B body " + new string('b', 40));
+
+        var files = new List<string>();
+        var pathA = Path.Combine(dirA, "same.pdf");
+        var pathB = Path.Combine(dirB, "same.pdf");
+        File.WriteAllBytes(pathA, plainA.Select(b => (byte)(b ^ key)).ToArray());
+        File.WriteAllBytes(pathB, plainB.Select(b => (byte)(b ^ key)).ToArray());
+        files.Add(pathA);
+        files.Add(pathB);
+        var plains = new List<byte[]> { plainA, plainB };
+        for (var i = 0; i < 4; i++)
+        {
+            var plain = Encoding.ASCII.GetBytes($"%PDF-1.7\nParallel document #{i} " + new string((char)('p' + i), 40));
+            var p = Path.Combine(dirA, $"doc{i}.pdf");
+            File.WriteAllBytes(p, plain.Select(b => (byte)(b ^ key)).ToArray());
+            files.Add(p);
+            plains.Add(plain);
+        }
+
+        var outDir = Path.Combine(_root, "out");
+        var progressCount = 0;
+        var summary = new DecryptService(RansomwareDatabase.LoadDefault()).Run(new DecryptJob
+        {
+            Files = files,
+            Engine = EngineCatalog.FindFileEngine("xor-bruteforce"),
+            EngineRequest = new EngineRequest
+            {
+                Options = new Dictionary<string, string> { ["mode"] = "xor", ["maxKeyLength"] = "1", ["minScore"] = "0.9" }
+            },
+            OutputDirectory = outDir,
+            MaxDegreeOfParallelism = 4,
+            OnProgress = _ => Interlocked.Increment(ref progressCount),
+        });
+
+        Assert.Equal(6, summary.Total);
+        Assert.Equal(6, summary.Succeeded);
+        Assert.Equal(0, summary.Failed);
+        Assert.Equal(6, progressCount);
+        Assert.Equal(Enumerable.Range(0, 6), summary.Items.Select(i => i.Index)); // 汇总仍按输入顺序
+        Assert.Equal(6, summary.Items.Select(i => i.OutputPath).Distinct().Count());
+        for (var i = 0; i < 6; i++)
+        {
+            Assert.NotNull(summary.Items[i].OutputPath);
+            Assert.Equal(plains[i], File.ReadAllBytes(summary.Items[i].OutputPath!));
+        }
+        Assert.True(File.Exists(Path.Combine(outDir, "same.pdf")));
+        Assert.True(File.Exists(Path.Combine(outDir, "same.restored.pdf")));
+    }
+
+    [Fact]
+    public void DecryptService_CanBeCancelled_BeforeWorkStarts()
+    {
+        var file = Path.Combine(_root, "x.pdf");
+        File.WriteAllBytes(file, Encoding.ASCII.GetBytes("%PDF-1.7\n" + new string('x', 40)).Select(b => (byte)(b ^ 0x11)).ToArray());
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        Assert.Throws<OperationCanceledException>(() => new DecryptService().Run(new DecryptJob
+        {
+            Files = new[] { file },
+            Engine = EngineCatalog.FindFileEngine("xor-bruteforce"),
+            OutputDirectory = Path.Combine(_root, "out"),
+            CancellationToken = cts.Token,
+        }));
+    }
+}

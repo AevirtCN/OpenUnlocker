@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <RootNamespace>OpenUnlocker.Cli</RootNamespace>
+    <AssemblyName>ou</AssemblyName>
+    <Version>1.0.3</Version>
+    <Description>OpenUnlocker 命令行工具：扫描、识别、解密与密钥恢复（跨平台）</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenUnlocker.Core\OpenUnlocker.Core.csproj" />
+  </ItemGroup>
+
+</Project>

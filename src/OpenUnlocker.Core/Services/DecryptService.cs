@@ -22,6 +22,8 @@ public sealed class DecryptJob
     /// <summary>去掉文件名末尾的已知勒索扩展名。</summary>
     public bool StripRansomwareExtension { get; init; } = true;
     public int MaxFileSizeMb { get; init; } = 1024;
+    /// <summary>并行处理的文件数；1 表示逐个处理（默认），大于 1 时多个文件同时解密（输出写入会加锁，结果仍按输入顺序汇总）。</summary>
+    public int MaxDegreeOfParallelism { get; init; } = 1;
     public Action<DecryptProgress>? OnProgress { get; init; }
     public CancellationToken CancellationToken { get; init; } = CancellationToken.None;
 }
@@ -67,33 +69,52 @@ public sealed class DecryptService
             return new DecryptSummary { Total = 0 };
 
         var sw = Stopwatch.StartNew();
-        var items = new List<DecryptProgress>();
+        var items = new DecryptProgress[job.Files.Count];
         int ok = 0, failed = 0, skipped = 0;
         long restoredBytes = 0;
+        var outputGate = new object();
 
-        for (var i = 0; i < job.Files.Count; i++)
+        void Record(DecryptProgress progress)
         {
-            job.CancellationToken.ThrowIfCancellationRequested();
+            items[progress.Index] = progress;
+            switch (progress.Status)
+            {
+                case "ok": Interlocked.Increment(ref ok); Interlocked.Add(ref restoredBytes, progress.OutputBytes); break;
+                case "skipped": Interlocked.Increment(ref skipped); break;
+                default: Interlocked.Increment(ref failed); break;
+            }
+            job.OnProgress?.Invoke(progress);
+        }
+
+        DecryptProgress SafeProcess(int i)
+        {
             var file = job.Files[i];
-            DecryptProgress progress;
             try
             {
-                progress = ProcessOne(job, engine, file, i);
+                return ProcessOne(job, engine, file, i, outputGate);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
-                progress = new DecryptProgress { Index = i, Total = job.Files.Count, SourcePath = file, Status = "failed", Message = "意外错误：" + ex.Message };
+                return new DecryptProgress { Index = i, Total = job.Files.Count, SourcePath = file, Status = "failed", Message = "意外错误：" + ex.Message };
             }
+        }
 
-            switch (progress.Status)
+        if (job.MaxDegreeOfParallelism > 1 && job.Files.Count > 1)
+        {
+            Parallel.For(0, job.Files.Count, new ParallelOptions
             {
-                case "ok": ok++; restoredBytes += progress.OutputBytes; break;
-                case "skipped": skipped++; break;
-                default: failed++; break;
+                MaxDegreeOfParallelism = job.MaxDegreeOfParallelism,
+                CancellationToken = job.CancellationToken,
+            }, i => Record(SafeProcess(i)));
+        }
+        else
+        {
+            for (var i = 0; i < job.Files.Count; i++)
+            {
+                job.CancellationToken.ThrowIfCancellationRequested();
+                Record(SafeProcess(i));
             }
-            items.Add(progress);
-            job.OnProgress?.Invoke(progress);
         }
 
         return new DecryptSummary
@@ -104,11 +125,11 @@ public sealed class DecryptService
             Skipped = skipped,
             RestoredBytes = restoredBytes,
             Elapsed = sw.Elapsed,
-            Items = items,
+            Items = items.ToList(),
         };
     }
 
-    private DecryptProgress ProcessOne(DecryptJob job, IFileDecryptEngine engine, string file, int index)
+    private DecryptProgress ProcessOne(DecryptJob job, IFileDecryptEngine engine, string file, int index, object outputGate)
     {
         DecryptProgress Fail(string msg, string status = "failed") => new()
         {
@@ -135,16 +156,21 @@ public sealed class DecryptService
         if (result.Data.Length == 0)
             return Fail("解密结果为空，已放弃写出");
 
-        var outputPath = BuildOutputPath(job, file);
-        try
+        string outputPath;
+        lock (outputGate)
         {
-            var dir = Path.GetDirectoryName(outputPath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            File.WriteAllBytes(outputPath, result.Data);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return Fail("写出失败：" + ex.Message);
+            // 选目标文件名与写出在同一把锁内完成：并行解密时多个源文件映射到同一目标名也不会互相覆盖
+            outputPath = BuildOutputPath(job, file);
+            try
+            {
+                var dir = Path.GetDirectoryName(outputPath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                File.WriteAllBytes(outputPath, result.Data);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                return Fail("写出失败：" + ex.Message);
+            }
         }
 
         if (job.DeleteEncryptedOnSuccess)

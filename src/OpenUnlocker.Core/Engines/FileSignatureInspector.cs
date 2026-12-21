@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 OpenUnlocker contributors
 
+using System.Text;
+
 namespace OpenUnlocker.Core.Engines;
 
 /// <summary>用文件头魔数与可打印文本比例评估“这段数据像不像一个正常文件”。</summary>
@@ -13,8 +15,11 @@ public static class FileSignatureInspector
         ("PNG", new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, 0),
         ("JPEG", new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }, 0),
         ("JPEG", new byte[] { 0xFF, 0xD8, 0xFF, 0xE1 }, 0),
+        ("JPEG", new byte[] { 0xFF, 0xD8, 0xFF, 0xE2 }, 0),
         ("JPEG", new byte[] { 0xFF, 0xD8, 0xFF, 0xDB }, 0),
         ("JPEG", new byte[] { 0xFF, 0xD8, 0xFF, 0xEE }, 0),
+        ("JPEG", new byte[] { 0xFF, 0xD8, 0xFF, 0xED }, 0),
+        ("JPEG2000", new byte[] { 0x00, 0x00, 0x00, 0x0C, 0x6A, 0x50, 0x20, 0x20 }, 0),
         ("GIF", new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 }, 0),
         ("GIF", new byte[] { 0x47, 0x49, 0x46, 0x38, 0x37, 0x61 }, 0),
         ("ZIP/DOCX/XLSX", new byte[] { 0x50, 0x4B, 0x03, 0x04 }, 0),
@@ -22,36 +27,125 @@ public static class FileSignatureInspector
         ("RAR", new byte[] { 0x52, 0x61, 0x72, 0x21, 0x1A, 0x07 }, 0),
         ("7Z", new byte[] { 0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C }, 0),
         ("GZIP", new byte[] { 0x1F, 0x8B, 0x08 }, 0),
+        ("BZIP2", new byte[] { 0x42, 0x5A, 0x68 }, 0),
+        ("XZ", new byte[] { 0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00 }, 0),
+        ("ZSTD", new byte[] { 0x28, 0xB5, 0x2F, 0xFD }, 0),
         ("BMP", new byte[] { 0x42, 0x4D }, 0),
+        ("ICO", new byte[] { 0x00, 0x00, 0x01, 0x00 }, 0),
+        ("WMF", new byte[] { 0xD7, 0xCD, 0xC6, 0x9A }, 0),
         ("OLE/DOC/XLS/PPT", new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 }, 0),
         ("RTF", new byte[] { 0x7B, 0x5C, 0x72, 0x74, 0x66 }, 0),
         ("SQLite", new byte[] { 0x53, 0x51, 0x4C, 0x69, 0x74, 0x65, 0x20, 0x66, 0x6F, 0x72, 0x6D, 0x61, 0x74, 0x20, 0x33, 0x00 }, 0),
         ("MZ/EXE/DLL", new byte[] { 0x4D, 0x5A }, 0),
         ("ELF", new byte[] { 0x7F, 0x45, 0x4C, 0x46 }, 0),
+        ("WASM", new byte[] { 0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00 }, 0),
+        ("Java Class", new byte[] { 0xCA, 0xFE, 0xBA, 0xBE }, 0),
+        ("LNK", new byte[] { 0x4C, 0x00, 0x00, 0x00, 0x01, 0x14, 0x02, 0x00 }, 0),
+        ("PST/Outlook", new byte[] { 0x21, 0x42, 0x44, 0x4E }, 0),
+        ("EVTX", new byte[] { 0x45, 0x6C, 0x66, 0x46, 0x69, 0x6C, 0x65, 0x00 }, 0),
+        ("CHM", new byte[] { 0x49, 0x54, 0x53, 0x46 }, 0),
+        ("PCAP", new byte[] { 0xD4, 0xC3, 0xB2, 0xA1 }, 0),
+        ("PCAP(BE)", new byte[] { 0xA1, 0xB2, 0xC3, 0xD4 }, 0),
         ("WAV/AVI", new byte[] { 0x52, 0x49, 0x46, 0x46 }, 0),
         ("TIFF(LE)", new byte[] { 0x49, 0x49, 0x2A, 0x00 }, 0),
         ("TIFF(BE)", new byte[] { 0x4D, 0x4D, 0x00, 0x2A }, 0),
         ("PSD", new byte[] { 0x38, 0x42, 0x50, 0x53 }, 0),
         ("CAB", new byte[] { 0x4D, 0x53, 0x43, 0x46 }, 0),
+        ("FLAC", new byte[] { 0x66, 0x4C, 0x61, 0x43 }, 0),
+        ("OGG", new byte[] { 0x4F, 0x67, 0x67, 0x53 }, 0),
+        ("MP3(ID3)", new byte[] { 0x49, 0x44, 0x33 }, 0),
+        ("MKV/WebM", new byte[] { 0x1A, 0x45, 0xDF, 0xA3 }, 0),
+        ("PEM 密钥/证书", Encoding.ASCII.GetBytes("-----BEGIN "), 0),
+        ("REG", Encoding.ASCII.GetBytes("Windows Registry Editor Version"), 0),
         ("ISO", new byte[] { 0x43, 0x44, 0x30, 0x30, 0x31 }, 0x8001),
     };
 
-    private static readonly byte[] Ftyp = { 0x66, 0x74, 0x79, 0x70 }; // "ftyp" @ offset 4 (MP4/MOV/HEIC)
+    private static readonly byte[] Ftyp = { 0x66, 0x74, 0x79, 0x70 }; // "ftyp" @ offset 4 (MP4/MOV/HEIC/AVIF)
+    private static readonly byte[] RiffTag = { 0x52, 0x49, 0x46, 0x46 }; // "RIFF"
+    private static readonly byte[] WebpTag = { 0x57, 0x45, 0x42, 0x50 }; // "WEBP" @ offset 8
+
+    // 供短密钥暴力破解的高速预筛：所有“长度 ≥ 4 且位于偏移 0”的魔数前 4 字节
+    private static readonly HashSet<int> Magic4Prefixes = BuildMagic4Prefixes();
+    // 长度不足 4 字节的短魔数（MZ、BMP、GZIP、ID3、BZh）
+    private static readonly (string Name, byte[] Magic, int Offset)[] ShortMagics =
+        Magics.Where(m => m.Offset == 0 && m.Magic.Length < 4).ToArray();
+
+    private static HashSet<int> BuildMagic4Prefixes()
+    {
+        var set = new HashSet<int>();
+        foreach (var (_, magic, offset) in Magics)
+        {
+            if (offset != 0 || magic.Length < 4) continue;
+            set.Add((magic[0] << 24) | (magic[1] << 16) | (magic[2] << 8) | magic[3]);
+        }
+        return set;
+    }
+
+    /// <summary>
+    /// 暴力破解的热路径预筛：仅凭前 8 字节判断“这里是否可能是一个文件头或文本开头”。
+    /// 返回 true 的候选才需要做完整的 <see cref="Score"/> 计算；它是 Score 命中集合的超集（不会漏掉 Score 能识别的类型）。
+    /// </summary>
+    public static bool LooksPlausiblePrefix(ReadOnlySpan<byte> head)
+    {
+        if (head.Length < 4) return false;
+
+        // UTF-8 / UTF-16 BOM
+        if (head[0] == 0xEF && head[1] == 0xBB && head[2] == 0xBF) return true;
+        if ((head[0] == 0xFF && head[1] == 0xFE) || (head[0] == 0xFE && head[1] == 0xFF)) return true;
+
+        // 强魔数前 4 字节 / ftyp @ 4
+        var prefix = (head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3];
+        if (Magic4Prefixes.Contains(prefix)) return true;
+        if (head.Length >= 8 && head[4] == 0x66 && head[5] == 0x74 && head[6] == 0x79 && head[7] == 0x70) return true;
+
+        // 短魔数
+        foreach (var (_, magic, _) in ShortMagics)
+        {
+            if (head.Length < magic.Length || head[0] != magic[0]) continue;
+            var match = true;
+            for (var i = 1; i < magic.Length; i++) if (head[i] != magic[i]) { match = false; break; }
+            if (match) return true;
+        }
+
+        // 文本开头：8 字节内全部是可打印 ASCII / 常见空白
+        if (head.Length >= 8)
+        {
+            var printable = true;
+            for (var i = 0; i < 8; i++)
+            {
+                var b = head[i];
+                if (b == 0x09 || b == 0x0A || b == 0x0D || (b >= 0x20 && b <= 0x7E)) continue;
+                printable = false;
+                break;
+            }
+            if (printable) return true;
+        }
+        return false;
+    }
 
     /// <summary>
     /// 返回 0..1 的“像正常文件”评分，用于对已用密钥解密的结果做可信度评估。
-    /// 命中魔数给 0.90–0.99（后接数据的可打印比例越高越高）；纯文本给 0.55–0.90。
+    /// 命中魔数给 0.90–0.99（后接数据的可打印比例越高越高）；纯文本给 0.60–0.96
+    /// （上限高于“2 字节弱魔数 + 随机数据”的 0.90，避免纯文本被偶然出现的 MZ/BMP 前缀压过）。
     /// </summary>
     public static double Score(ReadOnlySpan<byte> data)
     {
         if (data.Length == 0) return 0;
+
+        if (IsWebp(data)) return 0.95;
 
         foreach (var (_, magic, offset) in Magics)
         {
             if (offset == 0)
             {
                 if (data.Length >= magic.Length && data[..magic.Length].SequenceEqual(magic))
-                    return 0.90 + 0.09 * PrintableRatio(data);
+                {
+                    // 2–3 字节弱魔数（MZ、BMP、GZIP、ID3、BZh）随机撞上的概率远高于 ≥4 字节魔数，给较低基础分，
+                    // 避免“MZ + 一堆可打印垃圾”压过纯文本（纯文本最高 0.96）
+                    return magic.Length >= 4
+                        ? 0.90 + 0.09 * PrintableRatio(data)
+                        : 0.80 + 0.12 * PrintableRatio(data);
+                }
             }
             else if (data.Length >= offset + magic.Length && data.Slice(offset, magic.Length).SequenceEqual(magic))
             {
@@ -70,19 +164,26 @@ public static class FileSignatureInspector
             var ratio = PrintableRatio(sample);
             var zeros = 0;
             foreach (var b in sample) if (b == 0) zeros++;
-            if (zeros == 0 && ratio >= 0.90) return 0.55 + 0.35 * ratio;
+            if (zeros == 0 && ratio >= 0.90)
+            {
+                // 含空格（英文文本的常见词间分隔）的纯文本给小幅加成，用于在同分候选（如短密钥 XOR 得到的另一段可打印文本）间择优
+                var hasWordGap = sample.IndexOf((byte)0x20) >= 0;
+                return 0.60 + 0.34 * ratio + (hasWordGap ? 0.02 : 0.0);
+            }
             if (zeros < sample.Length / 20 && ratio >= 0.80) return 0.4 + 0.3 * ratio;
         }
         return 0;
     }
 
     /// <summary>
-    /// 严格评分：只接受长度 ≥ 4 字节的强魔数、ftyp 或高可信文本，单块随机数据误报率可忽略。
+    /// 严格评分：只接受长度 ≥ 4 字节的强魔数、ftyp、WebP 或高可信文本，单块随机数据误报率可忽略。
     /// 用于内存密钥搜索等需要在上百万个候选上验证的场合。
     /// </summary>
     public static double StrongScore(ReadOnlySpan<byte> data)
     {
         if (data.Length < 4) return 0;
+
+        if (IsWebp(data)) return 0.95;
 
         foreach (var (_, magic, offset) in Magics)
         {
@@ -108,7 +209,7 @@ public static class FileSignatureInspector
             var ratio = PrintableRatio(sample);
             var zeros = 0;
             foreach (var b in sample) if (b == 0) zeros++;
-            if (zeros == 0 && ratio >= 0.95) return 0.55 + 0.35 * ratio;
+            if (zeros == 0 && ratio >= 0.95) return 0.60 + 0.36 * ratio;
         }
         return 0;
     }
@@ -117,12 +218,23 @@ public static class FileSignatureInspector
     public static string? Identify(ReadOnlySpan<byte> data)
     {
         if (data.Length < 2) return null;
+        if (IsWebp(data)) return "WebP";
         foreach (var (name, magic, offset) in Magics)
         {
             if (offset == 0 && data.Length >= magic.Length && data[..magic.Length].SequenceEqual(magic)) return name;
             if (offset > 0 && data.Length >= offset + magic.Length && data.Slice(offset, magic.Length).SequenceEqual(magic)) return name;
         }
-        if (data.Length >= 12 && data.Slice(4, 4).SequenceEqual(Ftyp)) return "MP4/MOV";
+        if (data.Length >= 12 && data.Slice(4, 4).SequenceEqual(Ftyp))
+        {
+            var brand = Encoding.ASCII.GetString(data.Slice(8, 4));
+            return brand switch
+            {
+                "avif" or "avis" => "AVIF",
+                "heic" or "heix" or "hevc" or "hevx" or "mif1" or "msf1" => "HEIC",
+                "qt  " => "MOV(QuickTime)",
+                _ => "MP4/MOV",
+            };
+        }
         if (StartsWithAscii(data, "<?xml")) return "XML";
         if (StartsWithAscii(data, "<!DOCTYPE") || StartsWithAscii(data, "<html") || StartsWithAscii(data, "<HTML")) return "HTML";
         if (data.Length >= 3 && data[0] == 0x1F && data[1] == 0x8B && data[2] == 0x08) return "GZIP";
@@ -146,6 +258,9 @@ public static class FileSignatureInspector
         }
         return ok / (double)sample.Length;
     }
+
+    private static bool IsWebp(ReadOnlySpan<byte> data) =>
+        data.Length >= 12 && data[..4].SequenceEqual(RiffTag) && data.Slice(8, 4).SequenceEqual(WebpTag);
 
     private static bool StartsWithAscii(ReadOnlySpan<byte> data, string ascii)
     {

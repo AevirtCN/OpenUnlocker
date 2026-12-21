@@ -26,6 +26,25 @@ jobs:
       - name: Test Core
         run: dotnet test tests/OpenUnlocker.Core.Tests/OpenUnlocker.Core.Tests.csproj -c Release --no-restore --logger "console;verbosity=normal"
 
+      - name: Build CLI (校验命令行工程可编译)
+        run: dotnet build src/OpenUnlocker.Cli/OpenUnlocker.Cli.csproj -c Release
+
+      - name: Publish CLI (win-x64, self-contained single file)
+        run: dotnet publish src/OpenUnlocker.Cli/OpenUnlocker.Cli.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o cli-out
+
+      - name: Smoke-test CLI on Windows
+        shell: pwsh
+        run: |
+          .\cli-out\ou.exe version
+          .\cli-out\ou.exe engines | Select-Object -First 12
+
+      - name: Upload CLI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenUnlocker-cli-win-x64
+          if-no-files-found: error
+          path: cli-out/ou.exe
+
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
 

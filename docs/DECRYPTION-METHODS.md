@@ -1,6 +1,6 @@
 # 勒索加密方法与内置引擎详解
 
-本文档是 OpenUnlocker「加密方法与引擎」页面的文字版手册：先按 16 类方法说明密钥体系、已知解密思路与代表家族（第 1–10 类按加密方案划分，第 11–16 类按“解密所依赖的弱点”划分，后者整理自《勒索软件解密方法整理》资料汇编，全部 144 项出处见 [RESOURCES.md](RESOURCES.md)），再逐个说明 8 个内置引擎的全部参数、取值与典型用法。
+本文档是 OpenUnlocker「加密方法与引擎」页面的文字版手册：先按 16 类方法说明密钥体系、已知解密思路与代表家族（第 1–10 类按加密方案划分，第 11–16 类按“解密所依赖的弱点”划分，后者整理自《勒索软件解密方法整理》资料汇编，全部 144 项出处见 [RESOURCES.md](RESOURCES.md)），再逐个说明 10 个内置引擎（7 个文件型 + 3 个密钥恢复）的全部参数、取值与典型用法（v1.0.3 扩充）。
 
 > 阅读原则：**“可解”永远取决于密钥是否可恢复**（内存残留、私钥泄露、算法缺陷、已知明文对、弱口令），而不是工具本身。强加密（AES + RSA / ChaCha20 + Curve25519）没有捷径。
 
@@ -61,7 +61,7 @@
 - **加密方案**：把文件字节与固定 1–4 字节（少数更长）密钥循环异或，或做模 256 加法 / 减法。
 - **解密思路**：无需密钥即可暴力枚举短密钥（1 字节 256 种、2 字节 65536 种）；更长密钥用已知明文恢复密钥流。
 - **代表家族**：Xorist、Nemucod 及大量自制锁文件器。
-- **对应引擎**：`xor-bruteforce`、`xor-keyed`、`keystream-recovery`。
+- **对应引擎**：`shortkey-bruteforce`（原 `xor-bruteforce`）、`xor-keyed`、`keystream-recovery`。
 - **实操要点**：Xorist 家族扩展名多变，但勒索信与固定短密钥是共同点。
 
 ### 8. 口令派生密钥（PBKDF2 / MD5 / SHA，`password-kdf`）
@@ -70,7 +70,7 @@
 - **解密思路**：弱口令可字典 / 暴力破解；若口令写在样本或配置里则直接得到。
 - **代表家族**：HiddenTear 系开源勒索、自制勒索工具、Alcatraz、部分脚本木马。
 - **对应引擎**：`aes-key`（`keyDerivation=md5/sha*/pbkdf2-*`）、`rc4-key`。
-- **实操要点**：AES 引擎内置 8 种密钥派生与 4 种 IV 布局，覆盖绝大多数口令型实现。
+- **实操要点**：AES 引擎内置 9 种密钥派生（raw / md5 / sha1 / sha256 / sha384 / sha512 / pbkdf2-sha1 / pbkdf2-sha256 / pbkdf2-sha512）与 4 种 IV 布局，并内置 `hiddentear` 家族预设，覆盖绝大多数口令型实现。
 
 ### 9. AES-ECB 单密钥（无随机 IV，`aes-ecb`）
 
@@ -124,31 +124,35 @@
 
 ---
 
-## 二、文件型引擎参数详解（5 个）
+## 二、文件型引擎参数详解（7 个）
 
-> 所有引擎都以字节数组为输入、返回 `EngineResult`（成功与否、消息、数据、恢复出的密钥、置信度）。解密服务在批量执行时统一负责：不覆盖原件、剥离已知勒索扩展名、重名追加 `.restored`、统计成功 / 失败 / 跳过。
+> 所有引擎都以字节数组为输入、返回 `EngineResult`（成功与否、消息、数据、恢复出的密钥、置信度）。解密服务在批量执行时统一负责：不覆盖原件、剥离已知勒索扩展名、重名追加 `.restored`、统计成功 / 失败 / 跳过；v1.0.3 起支持并行批量执行（`MaxDegreeOfParallelism`，默认串行；命令行默认 CPU 核数，WinUI 默认 CPU 核数的一半且限定 1–8）。
 
-### 1. `xor-bruteforce` — XOR 暴力破解
+> **v1.0.3 引擎 ID 变更**：`xor-bruteforce` 已升级并更名为 `shortkey-bruteforce`，旧 ID 通过 `EngineCatalog.FindFileEngine` 自动映射，旧脚本无需修改。新增 `stream-cipher-key` 与 `xtea-key`。
+
+### 1. `shortkey-bruteforce` — 短密钥暴力破解（XOR / ADD / SUB，v1.0.3 升级）
 
 | 参数 | 取值 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `maxKeyLength` | `1` / `2` | `1` | 枚举的最大密钥长度（字节）。1 字节 256 种，2 字节 65 536 种。 |
-| `minScore` | 0–1 小数 | `0.6` | 解密结果的文件签名评分阈值；达到内部 0.985 的“可判定”级别时立即停止枚举并返回该密钥。 |
+| `mode` | `auto` / `xor` / `add` / `sub` | `auto` | 变换模式。`xor`：密文 = 明文 XOR 密钥；`add`：密文 = 明文 + 密钥（解密时减）；`sub`：密文 = 明文 − 密钥（解密时加）；`auto`：依次尝试三种变换并按输出文件头评分取最优（无需知道加密器用的是哪一种；注意 ADD 与 SUB 在 auto 下互为对偶，只需枚举其一的密钥即可）。 |
+| `maxKeyLength` | `1` / `2` / `3` | `2` | 枚举的最大密钥长度（字节）。1 字节 256 种、2 字节 65 536 种、3 字节约 1 677 万种候选。 |
+| `minScore` | 0–1 小数 | `0.6` | 解密结果的文件签名评分阈值；达到内部 0.985 的“高置信”级别时立即停止枚举并返回。 |
 
-- **适用**：Xorist 等固定短密钥循环 XOR 的家族、自制 XOR 锁。
-- **用法**：无需密钥材料，直接添加加密文件并执行。文件被恢复后，评分器会依据文件头魔数（MZ、PDF、PNG、JPG、ZIP、RAR、OLE/DOCX、`ftyp` 等）判断是否成功。
-- **提示**：若文件加密后去掉了原文件头且无特征，可改用 `keystream-recovery` 并提供一个已知明文样本。
+- **实现要点**：3 字节密钥按首字节拆成 256 组并行枚举（`Parallel.For`），每个候选先做 `LooksPlausiblePrefix` 文件头预筛（47 条魔数中长度 ≥4 字节的魔数前缀、`ftyp` 及 UTF-16 BOM 的超集），通过后再完整解密并评分，因此单文件通常 0.5–3 秒。
+- **适用**：Xorist、Nemucod 及大量自制 XOR/ADD/SUB 锁。
+- **用法**：无需密钥材料，直接添加加密文件并执行。评分器依据文件头魔数（PDF、PNG、JPEG、GIF、ZIP/OOXML、RAR、7Z、OLE、SQLite、MZ、ELF、WASM、PCAP、FLAC、MKV 等 47 条）与纯文本比例判断是否成功；弱魔数（MZ/BMP/GZIP/BZh）与纯文本的基础分已下调，避免错密钥误判。
+- **提示**：若文件被去掉了原文件头且无特征，或密钥超过 3 字节，请改用 `keystream-recovery` 并提供一个已知明文样本。
 
 ### 2. `keystream-recovery` — 已知明文密钥流恢复
 
 | 参数 | 取值 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `mode` | `xor` / `add` / `sub` | `xor` | 变换模式：`add` 表示密文 = 明文 + 密钥流，`sub` 表示密文 = 明文 − 密钥流。 |
+| `mode` | `xor` / `add` / `sub` / `auto` | `xor` | 变换模式：`add` 表示密文 = 明文 + 密钥流，`sub` 表示密文 = 明文 − 密钥流；v1.0.3 新增 `auto`：三种变换都按输出文件头评分，取最优结果。 |
 | `repeat` | `true` / `false` | `true` | 是否把恢复出的密钥流循环用于整个文件；仅在已知明文长度 ≥ 一个完整密钥周期时有意义。 |
 
 - **输入**：必须在「② 已知明文对」中提供同一文件的「已知明文样本」与「对应密文样本」，或在 ③ 的「已知明文提示」中直接填写已知明文文本。
 - **原理**：`密钥流 = 明文 XOR 密文`（或对应的加减逆运算）。对固定密钥流（如 Salsa20 同 nonce、XOR 锁），同一组样本恢复出的密钥流可直接解同族其他文件。
-- **适用**：STOP/Djvu 在线密钥的已知明文密钥流恢复、固定密钥流 XOR/ADD 锁。
+- **适用**：STOP/Djvu 在线密钥的已知明文密钥流恢复、固定密钥流 XOR/ADD/SUB 锁。
 - **提示**：样本应取文件开头（最可能有已知格式的文件头）；解出的文件若仍只有头部正确，说明密钥流长度不足或该文件的 nonce 不同。
 
 ### 3. `xor-keyed` — XOR / ADD / SUB 已知密钥
@@ -166,20 +170,22 @@
 
 | 参数 | 取值 | 默认 | 说明 |
 | --- | --- | --- | --- |
+| `preset` | `custom` / `hiddentear` | `custom` | **v1.0.3 新增**家族参数预设。`hiddentear` 会一键强制使用 HiddenTear 默认参数：CBC / AES-128 / `md5` 派生 / 零 IV / PKCS7（其余下拉项被忽略）；`custom` 表示完全按下面各项取值。 |
 | `mode` | `CBC` / `ECB` / `CFB` / `CTR` | `CBC` | 分组模式。`CFB` 为 CFB-128；`CTR` 为计数器模式（无需填充，IV 作为初始计数器）。 |
 | `keyBits` | `256` / `128` / `192` | `256` | 密钥长度（位）。 |
-| `keyDerivation` | `raw` / `md5` / `sha1` / `sha256` / `sha512` / `pbkdf2-sha1` / `pbkdf2-sha256` | `raw` | 密钥派生方式。`raw` 表示把输入直接当作原始密钥；**当 `raw` 且输入长度恰为 16 / 24 / 32 字节时按实际长度使用（AES-128 / 192 / 256），无需与 `keyBits` 一致**；其余方式会把输入（任意长度口令）派生为 `keyBits/8` 字节。 |
+| `keyDerivation` | `raw` / `md5` / `sha1` / `sha256` / `sha384` / `sha512` / `pbkdf2-sha1` / `pbkdf2-sha256` / `pbkdf2-sha512` | `raw` | 密钥派生方式。`raw` 表示把输入直接当作原始密钥；**当 `raw` 且输入长度恰为 16 / 24 / 32 字节时按实际长度使用（AES-128 / 192 / 256），无需与 `keyBits` 一致**；其余方式会把输入（任意长度口令）派生为 `keyBits/8` 字节。v1.0.3 新增 `sha384`、`pbkdf2-sha512`。 |
 | `ivSource` | `zeros` / `prefix` / `suffix` / `fixed` | `zeros` | IV 来源：全零；密文前 16 字节（解密时剥离）；密文后 16 字节（解密时剥离）；固定值。`ECB` 模式忽略 IV。 |
 | `ivHex` | 32 位 Hex | 全零 | `ivSource=fixed` 时使用的 IV。 |
 | `padding` | `pkcs7` / `none` / `zero` | `pkcs7` | 填充方式。`none` 要求密文长度为 16 的倍数且不解填充（CTR 模式下无意义）；`zero` 去除尾部 `0x00`。 |
-| `saltHex` | Hex，可空 | 空 | PBKDF2 盐值（仅 `pbkdf2-*` 使用）。 |
+| `saltHex` | Hex / Base64，可空 | 空 | PBKDF2 盐值（仅 `pbkdf2-*` 使用）。 |
+| `saltFormat` | `hex` / `base64` | `hex` | **v1.0.3 新增**：盐值的编码格式（有些家族把盐以 Base64 写在勒索信或配置里）。 |
 | `iterations` | 整数 | `1000` | PBKDF2 迭代次数。 |
 
 - **输入**：密钥材料 + 格式（`hex` / `base64` / `utf8`）。
-- **适用**：已拿到 AES 会话密钥（`key-search` / `rsa-unwrap` 恢复结果会自动填入）后的批量还原；口令型加密器（配合 `md5`/`sha256`/`pbkdf2-*`）。
+- **适用**：已拿到 AES 会话密钥（`key-search` / `rsa-unwrap` 恢复结果会自动填入）后的批量还原；口令型加密器（配合 `md5`/`sha256`/`pbkdf2-*`；HiddenTear 可直接选 `preset=hiddentear`）。
 - **调参建议**：
   - 勒索软件会话密钥几乎都是随机 16/24/32 字节，保持 `keyDerivation=raw`、`keyBits` 默认即可（自动适配长度）；
-  - 若密文文件前 16 字节不是明显数据而是随机块，且模式为 CBC，尝试 `ivSource=prefix`；
+  - 若密文文件前 16 字节不是明显数据而是随机块，且模式为 CBC，尝试 `ivSource=prefix`；若末尾 16 字节是随机块，试 `suffix`；
   - 若解密结果开头有乱码但后面出现明文结构，多半是 IV 取错，试 `ivSource=prefix` / `suffix`；
   - 若解密结果末尾多出 1–16 字节乱码，试 `padding=none` 或 `zero`。
 
@@ -187,11 +193,44 @@
 
 | 参数 | 取值 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `keyDerivation` | `raw` / `md5` / `sha1` / `sha256` / `sha512` / `pbkdf2-sha1` / `pbkdf2-sha256` | `raw` | 密钥派生方式。 |
+| `keyDerivation` | `raw` / `md5` / `sha1` / `sha256` / `sha384` / `sha512` / `pbkdf2-sha1` / `pbkdf2-sha256` / `pbkdf2-sha512` | `raw` | 密钥派生方式（v1.0.3 新增 `sha384`、`pbkdf2-sha512`）。 |
 | `drop` | `0` / `256` / `768` / `3072` | `0` | 丢弃密钥流开头的字节数（RC4-drop 变体常用 768 或 3072）。 |
 
 - **输入**：密钥材料 + 格式。
 - **适用**：RC4 会话密钥（可由 `key-search` 的 `algorithms=aes,rc4` 找出）或口令派生的 RC4 加密器。
+
+### 6. `stream-cipher-key` — ChaCha20 / XChaCha20 / Salsa20 流密码解密（v1.0.3 新增）
+
+| 参数 | 取值 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `algorithm` | `chacha20` / `xchacha20` / `salsa20` | `chacha20` | 流密码算法。`chacha20` 为 RFC 8439 风格（32 位计数器 + 96 位 nonce，也兼容原版 64 位计数器 + 64 位 nonce，见 `nonceHex`）；`xchacha20` 为 192 位 nonce 扩展（用 HChaCha20 由前 16 字节 nonce 派生会话子密钥，剩余 8 字节加 4 字节零作为 IETF nonce）；`salsa20` 为 64 位 nonce + 64 位块计数器。 |
+| `keyDerivation` | 同 AES 的 9 种 | `raw` | `raw` 把输入直接当作 32 字节原始密钥；其余方式（含 PBKDF2）会把口令派生为 32 字节密钥。 |
+| `nonceHex` | Hex，可空 | 空（全零） | 长度要求：`chacha20` 12 字节或 8 字节（8 字节时按原版：8 字节 nonce + 64 位块计数器）；`xchacha20` 24 字节；`salsa20` 8 字节。 |
+| `counter` | 整数（块序号） | `0` | 初始块计数器：ChaCha20 从该块号开始生成密钥流；Salsa20 为其 64 位计数器初值。 |
+| `saltHex` | Hex，可空 | 空 | PBKDF2 盐值（仅 `pbkdf2-*` 使用）。 |
+| `iterations` | 整数 | `1000` | PBKDF2 迭代次数。 |
+
+- **输入**：32 字节密钥（密钥材料 + 格式 hex/base64/utf8；utf8 需配合派生方式，或恰好 32 字节原文）。
+- **适用**：拿到 ChaCha20 / XChaCha20 / Salsa20 密钥后的批量还原——例如密钥泄露或内存取证得到的会话密钥、Black Basta 类 keystream 复用场景（先用 `keystream-recovery` 或从内存中得到 64 字节 keystream 等价于密钥流，再对同族其他文件套用），以及 Hive/STOP 等 Salsa20 系变种在获得主密钥后的还原。算法已用 pycryptodome 3.20.0 生成的参考向量在单元测试中逐字节校验。
+- **提示**：nonce 通常与密文一起存放（文件头/尾或附加配置文件）；若 nonce 全零则留空即可。XChaCha20-Poly1305 若带 16 字节认证标签需先剥离（本引擎只做流加密/解密本体）。
+
+### 7. `xtea-key` — TEA / XTEA / XXTEA 密钥解密（v1.0.3 新增）
+
+| 参数 | 取值 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `algorithm` | `xtea` / `tea` / `xxtea` | `xtea` | 算法。`xtea`（推荐，修复了 TEA 等效密钥弱点）、`tea` 原版、`xxtea` 整文件变长分组（Corrected Block TEA）。 |
+| `mode` | `ECB` / `CBC` | `ECB` | 分组模式（仅 TEA/XTEA；XXTEA 忽略）。 |
+| `rounds` | `32` / `64` | `32` | TEA/XTEA 轮数（标准 XTEA 为 32 轮，delta 0x9E3779B9 每轮累加；64 轮少量变体使用）。 |
+| `keyDerivation` | 同 AES 的 9 种 | `raw` | `raw` 把输入直接当作 16 字节原始密钥；其余方式派生出 16 字节密钥。 |
+| `endian` | `little` / `big` | `little` | 每个 32 位字按小端或大端解释（C 实现多为小端，Java/部分 .NET 实现用大端）。 |
+| `ivHex` | 16 位 Hex（8 字节） | `0000000000000000` | CBC 初始向量（仅 `mode=CBC`）。 |
+| `padding` | `pkcs7` / `none` / `zero` | `pkcs7` | TEA/XTEA 的填充方式（XXTEA 忽略）。`pkcs7` 会校验填充，失败时提示密钥/轮数/模式/字节序/IV 可能不对；若原加密器不填充请改 `none`。 |
+| `saltHex` | Hex，可空 | 空 | PBKDF2 盐值（仅 `pbkdf2-*` 使用）。 |
+| `iterations` | 整数 | `1000` | PBKDF2 迭代次数。 |
+
+- **输入**：16 字节密钥（密钥材料 + 格式；口令类请配合派生方式）。
+- **适用**：硬编码 128 位密钥的 TEA/XTEA/XXTEA 锁文件器与早期勒索变种（部分 Petya 系、自制工具）。
+- **提示**：密文长度必须是 8 字节（TEA/XTEA）或 4 字节（XXTEA，且 ≥ 8 字节）的倍数；若解出结果是明文但开头多出几个字节，多为字节序（`endian=big`）或 IV 取错。
 
 ---
 
@@ -206,7 +245,7 @@
 | `keySizes` | 逗号分隔，仅允许 16/24/32 | `32,16,24` | 候选密钥长度（字节），按 `OrderByDescending` 依次尝试。 |
 | `step` | `16` / `8` / `4` / `1` | `16` | 滑动步长（字节）。步长越小越慢但越不易漏掉未对齐的密钥。 |
 | `algorithms` | `aes` / `aes,rc4` / `rc4` | `aes` | 尝试的算法：AES-ECB（单块试解）与 / 或 RC4。 |
-| `cipherLayout` | `raw` / `iv-prefix` | `raw` | 样本密文布局：`raw` 表示样本首块可直接用 ECB 解密（ECB 或 IV 全零的 CBC）；`iv-prefix` 表示样本前 16 字节是 CBC 的 IV。 |
+| `cipherLayout` | `raw` / `iv-prefix` / `iv-suffix` | `raw` | 样本密文布局：`raw` 表示样本首块可直接用 ECB 解密（ECB 或 IV 全零的 CBC）；`iv-prefix` 表示样本前 16 字节是 CBC 的 IV；`iv-suffix`（v1.0.3 新增）表示样本**末尾** 16 字节是 CBC 的 IV。 |
 | `startOffset` | 字节数 | `0` | 从材料文件的哪个偏移开始扫描。 |
 | `maxScanMb` | 整数，`0` = 全部 | `64` | 最大扫描范围（MB），避免误选超大文件时耗时过久。 |
 
@@ -223,11 +262,11 @@
 
 | 参数 | 取值 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `padding` | `pkcs1` / `oaep-sha1` / `oaep-sha256` / `oaep-sha512` | `pkcs1` | RSA 加密填充方式；不确定时逐个尝试。 |
+| `padding` | `auto` / `pkcs1` / `oaep-sha1` / `oaep-sha256` / `oaep-sha512` | `auto` | RSA 加密填充方式。v1.0.3 起默认 `auto`：依次尝试 PKCS#1 v1.5 → OAEP-SHA1 → OAEP-SHA256 → OAEP-SHA512，无需手动逐个试；也可指定单一填充。 |
 
 - **必要输入**：
   - 材料文件：被 RSA 加密的会话密钥块（通常在加密文件头 / 尾，或 `PersonalID.txt` 等文件中）；
-  - 「PEM 私钥」框：`-----BEGIN PRIVATE KEY-----`（PKCS#8）或 `-----BEGIN RSA PRIVATE KEY-----`（PKCS#1）文本，或十六进制 DER（PKCS#8 / PKCS#1 自动识别）。
+  - 「PEM 私钥」框：`-----BEGIN PRIVATE KEY-----`（PKCS#8）或 `-----BEGIN RSA PRIVATE KEY-----`（PKCS#1）文本，或十六进制 DER，或 **Base64 编码的 DER**（v1.0.3 新增；PKCS#8 / PKCS#1 自动识别）。
 - **输出**：解出的对称密钥（Hex），并在结果框中显示填充方式、模数位数与密钥长度；随后切到 `aes-key` 或 `rc4-key` 批量解密。
 - **适用场景**：勒索组织的私钥被公开 / 查获（如 TeslaCrypt 退场、部分 RaaS 密钥泄露事件、执法查获），或从内存转储中用 `pem-extract` 提取到了私钥。
 
@@ -245,12 +284,15 @@
 
 | 场景 | 步骤 |
 | --- | --- |
-| Xorist / 自制 XOR 锁 | ① `xor-bruteforce`（默认 1 字节；不行再 `maxKeyLength=2`）→ ⑤ 开始解密 |
-| 已知固定 XOR/ADD 密钥 | ① `xor-keyed` + 选择 `mode`、`keyFormat`，在「密钥材料」填密钥 → 开始解密 |
+| Xorist / 自制 XOR / ADD / SUB 锁 | ① `shortkey-bruteforce`（默认 `mode=auto`、`maxKeyLength=2`；不行再 `maxKeyLength=3`；旧 ID `xor-bruteforce` 仍可用）→ ⑤ 开始解密 |
+| 已知固定 XOR/ADD/SUB 密钥 | ① `xor-keyed` + 选择 `mode`、`keyFormat`，在「密钥材料」填密钥 → 开始解密 |
+| 拿到 ChaCha20 / XChaCha20 / Salsa20 密钥 | ① `stream-cipher-key`，`algorithm` 选算法，`nonceHex` 填 nonce（全零可留空），填 32 字节密钥 → 开始解密 |
+| 拿到 TEA / XTEA / XXTEA 密钥 | ① `xtea-key`，选 `algorithm`、`mode`、`rounds`、`endian`，填 16 字节密钥（CBC 再填 `ivHex`）→ 开始解密 |
+| HiddenTear 系开源勒索 | ① `aes-key`，`preset=hiddentear`，密钥格式选 utf8 填口令 → 开始解密 |
 | 已知明文对（STOP 在线密钥 / 同密钥流） | ② 填已知明文样本与对应密文样本 → ① `keystream-recovery`（按需试 `add`/`sub`）→ 开始解密 |
 | 拿到 AES 会话密钥（32/16 字节 Hex） | ① `aes-key`，密钥格式 hex，「密钥材料」填密钥；按家族特征设 `mode`、`ivSource` → 开始解密 |
-| 拿到进程内存转储 | ③ `key-search` + 材料文件 + 加密样本（+ 已知明文提示）→ 自动切到 `aes-key` → 开始解密 |
-| 拿到 PEM 私钥与 RSA 密钥块 | ③ `rsa-unwrap`：材料选密钥块，「PEM 私钥」粘贴私钥 → 尝试不同 `padding` → 自动填密钥 → `aes-key` 解密 |
+| 拿到进程内存转储 | ③ `key-search` + 材料文件 + 加密样本（+ 已知明文提示；CBC 且 IV 在密文尾部时 `cipherLayout=iv-suffix`）→ 自动切到 `aes-key` → 开始解密 |
+| 拿到 PEM 私钥与 RSA 密钥块 | ③ `rsa-unwrap`：材料选密钥块，「PEM 私钥」粘贴私钥（或 Base64 DER）→ 默认 `padding=auto` 自动尝试四种填充 → 自动填密钥 → `aes-key` 解密 |
 | 内存里有私钥文本 | ③ `pem-extract` → 私钥回填 → 切到 `rsa-unwrap` 解包会话密钥 |
 | 口令型加密器（HiddenTear 等） | ① `aes-key`：`keyDerivation` 试 `md5`/`sha256`/`pbkdf2-sha256`，密钥格式选 utf8，填口令 → 开始解密 |
 | 可免费解密 / 部分可解家族 | 先看「勒索软件库」对应家族的推荐工具与链接，优先用官方免费解密器；内置引擎作为补充 |
@@ -263,4 +305,6 @@
 2. 输出文件名自动剥离特征库中已知的勒索扩展名；重名时追加 `.restored`、`.restored2`…
 3. 「解密成功后删除加密文件」默认关闭；勾选后，凡引擎返回成功且已写出输出文件的条目都会删除对应加密原件（XOR 暴力破解等引擎的成功本身已包含文件签名校验；AES/RC4 等需人工确认结果无误）。请先备份或在验证少量样本后再使用。
 4. 单个文件默认上限 1024 MB（`DecryptJob.MaxFileSizeMb`），超出则跳过并计入 Skipped。
+5. 并行执行（`MaxDegreeOfParallelism > 1`）时，每个输入文件的目标路径在写出前已逐一确定，写出阶段加锁并二次检查重名，因此同名输入文件不会互相覆盖；结果列表仍按输入顺序返回。
+6. 命令行 `ou scan --out report.md` / `report.json` 导出的报告与界面使用同一扫描结果（`ReportExporter`），Markdown 表格中的 `|` 会被转义，加密文件明细最多列出 500 行。
 5. 任何批量操作前请先备份，并用 1–2 个样本文件验证参数。

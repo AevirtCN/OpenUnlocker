@@ -276,7 +276,7 @@ public sealed class DecryptViewModel : ObservableObject
                 KeyMaterialText = Hex.ToHex(result.KeyOut);
                 SelectedKeyFormat = "hex";
                 // 恢复出 16/24/32 字节对称密钥时，自动切到 AES 引擎便于直接批量解密
-                if (SelectedFileEngine is null || SelectedFileEngine.Id is "xor-bruteforce" or "keystream-recovery")
+                if (SelectedFileEngine is null || SelectedFileEngine.Id is "shortkey-bruteforce" or "xor-bruteforce" or "keystream-recovery")
                 {
                     if (result.KeyOut.Length is 16 or 24 or 32)
                     {
@@ -369,6 +369,7 @@ public sealed class DecryptViewModel : ObservableObject
                 EngineRequest = request,
                 OutputDirectory = outputDir,
                 DeleteEncryptedOnSuccess = deleteEncrypted,
+                MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 8),
                 OnProgress = p => ((IProgress<DecryptProgress>)progress).Report(p),
             }));
 

@@ -2,6 +2,37 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)（主版本.次版本.修订号）。
 
+## [1.0.3] - 2026-12-21
+
+引擎大版本更新：新增 3 个文件型解密引擎、全面增强现有引擎，并加入命令行工具与报告导出。
+
+### 新增
+
+- **`shortkey-bruteforce`（短密钥暴力破解，原 `xor-bruteforce` 升级并改名；旧 ID 仍可作别名使用）**：无需密钥即可枚举 1–3 字节固定密钥的 XOR、ADD（密文 = 明文 + 密钥）、SUB（密文 = 明文 − 密钥）循环加密；`mode` 新增 `auto`（三种变换取优），`maxKeyLength` 扩展支持 `3`（约 1 677 万种候选，采用 `Parallel.For` 多核并行 + 文件头魔数预筛 + 高置信签名提前停止）；`keystream-recovery` 的 `mode` 同步新增 `auto`。
+- **`stream-cipher-key`（ChaCha20 / XChaCha20 / Salsa20 流密码解密）**：已知 32 字节密钥时还原流密码加密文件；支持 12/8 字节 nonce、24 字节 XChaCha20 nonce（HChaCha20 派生子密钥）、Salsa20 8 字节 nonce、初始块计数器、任意密钥派生与 PBKDF2 盐/迭代。
+- **`xtea-key`（TEA / XTEA / XXTEA 密钥解密）**：已知 16 字节密钥时还原 TEA 家族分组密码文件；TEA/XTEA 支持 ECB / CBC、32 或 64 轮、小端或大端字序、IV、PKCS7 / 无填充 / 零填充，XXTEA 支持整文件变长分组，支持密钥派生与 PBKDF2。
+- **命令行工具 `OpenUnlocker.Cli`（发布为单文件 `ou.exe`）**：`version / engines / families / methods / guide / scan / decrypt / recover / help`；`scan --out report.md|.json` 导出报告，`decrypt` 默认按 CPU 核数并行且默认输出到 `./OpenUnlocker_Restored`，`recover --private-key @file` 可直接读私钥文件。
+- **报告导出 `ReportExporter`**：把扫描结果导出为 Markdown 表格报告或 JSON（中文不转义、表格管道符转义、加密文件清单最多 500 行）。
+- **特征库新增 4 个家族（97 个家族 / 188 个去重扩展名）**：AtomSilo / LockFile（`.atomsilo`、`.lockfile`，Avast 免费解密器）、BTCWare（`.btcware`、`.cryptobyte`、`.cryptowin`、`.theva`、`.onyon`，Avast）、Paradise（`.paradise`、`.2k19sys`、`.p3rf0rm4`、`.exploit`、`.immortal`、`.sambo`、`.FC` 等，Salsa20 + RSA-1024，Emsisoft 免费解密器）、8base（`.8base`，Phobos 系载荷，No More Ransom 已列出 Phobos / 8base 解密器，部分可解）；同时修订 Phobos 的工具与链接。状态分布：可免费解密 23 / 部分可解 55 / 需要专属密钥 18 / 暂无方案 1。
+
+### 增强
+
+- **`aes-key`**：新增家族参数预设 `preset=hiddentear`（一键套用 CBC / AES-128 / MD5 / 零 IV / PKCS7）；PBKDF2 盐支持 `saltFormat=hex|base64`；密钥派生新增 `sha384`、`pbkdf2-sha512`（`rc4-key`、`stream-cipher-key`、`xtea-key` 同步支持）。
+- **`rsa-unwrap`**：`padding` 默认改为 `auto`，自动依次尝试 PKCS#1 v1.5 → OAEP-SHA1 → OAEP-SHA256 → OAEP-SHA512；私钥额外支持 Base64 编码的 DER。
+- **`key-search`**：`cipherLayout` 新增 `iv-suffix`（样本末尾 16 字节为 IV）。
+- **文件签名识别 `FileSignatureInspector`**：魔数表由 26 条扩充至 47 条（新增 JPEG2000、BZIP2、XZ、ZSTD、ICO、WMF、WASM、Java Class、LNK、PST、EVTX、CHM、PCAP×2、FLAC、OGG、MP3/ID3、MKV/WebM、PEM、REG、AVIF/HEIC/MOV、WebP 等）；新增 `LooksPlausiblePrefix` 供短密钥暴破预筛；降低弱魔数（<4 字节）与纯文本的误判风险。
+- **批量解密 `DecryptService`**：新增 `MaxDegreeOfParallelism` 并行执行（输出路径预先按“不覆盖”规则确定并加锁写出，同名冲突不互相覆盖，结果仍按输入顺序返回）；支持取消令牌；WinUI 应用默认按 `CPU 核数 / 2`（限定 1–8）并行。
+- **WinUI 应用**：版本号升至 1.0.3；`shortkey-bruteforce` 恢复出 16/24/32 字节密钥时同样自动切换到 `aes-key`；新引擎与全部新参数由动态表单自动呈现。
+- **CI**：`build.yml` 增加构建 / 发布命令行（`win-x64` 自包含单文件 `ou.exe`）、冒烟测试并上传 `OpenUnlocker-cli-win-x64` 制品。
+
+### 测试
+
+- 测试由 57 项增至 **90 项**（新增 `V103EngineTests.cs` 与并行解密用例），全部通过。
+
+## [1.0.2] - 2026-12-19
+
+- README 增加免安装发布包下载入口与真实运行截图（`docs/assets/screenshot-*.png`）；版本号改为动态读取并升至 1.0.2；新增手动触发的宣传截图工作流。
+
 ## [1.0.1] - 2026-12-17
 
 吸收《勒索软件解密方法整理——面向开源勒索解密工具开发的资料汇编》（2026-12）与 144 项资料索引。

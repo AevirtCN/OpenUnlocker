@@ -10,7 +10,7 @@ public static class CryptoPrimitives
 {
     public static readonly string[] Derivations =
     {
-        "raw", "md5", "sha1", "sha256", "sha512", "pbkdf2-sha1", "pbkdf2-sha256"
+        "raw", "md5", "sha1", "sha256", "sha384", "sha512", "pbkdf2-sha1", "pbkdf2-sha256", "pbkdf2-sha512"
     };
 
     /// <summary>
@@ -30,9 +30,11 @@ public static class CryptoPrimitives
             case "md5": return Expand(HashAlgorithmName.MD5, material, lengthBytes);
             case "sha1": return Expand(HashAlgorithmName.SHA1, material, lengthBytes);
             case "sha256": return Expand(HashAlgorithmName.SHA256, material, lengthBytes);
+            case "sha384": return Expand(HashAlgorithmName.SHA384, material, lengthBytes);
             case "sha512": return Expand(HashAlgorithmName.SHA512, material, lengthBytes);
             case "pbkdf2-sha1": return Rfc2898DeriveBytes.Pbkdf2(material, salt ?? Array.Empty<byte>(), iterations > 0 ? iterations : 1000, HashAlgorithmName.SHA1, lengthBytes);
             case "pbkdf2-sha256": return Rfc2898DeriveBytes.Pbkdf2(material, salt ?? Array.Empty<byte>(), iterations > 0 ? iterations : 1000, HashAlgorithmName.SHA256, lengthBytes);
+            case "pbkdf2-sha512": return Rfc2898DeriveBytes.Pbkdf2(material, salt ?? Array.Empty<byte>(), iterations > 0 ? iterations : 1000, HashAlgorithmName.SHA512, lengthBytes);
             default:
                 throw new ArgumentException($"不支持的密钥派生方式：{derivation}");
         }

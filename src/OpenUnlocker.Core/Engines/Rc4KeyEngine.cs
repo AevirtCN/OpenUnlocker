@@ -19,7 +19,7 @@ public sealed class Rc4KeyEngine : IFileDecryptEngine
     public bool NeedsKeyMaterial => true;
 
     public string Description =>
-        "使用 RC4 流密码还原文件，支持原始密钥或 MD5/SHA1/SHA256 派生密钥，并可跳过前 N 字节密钥流（drop=768 是 RC4-drop768）。" +
+        "使用 RC4 流密码还原文件，支持原始密钥或 MD5/SHA1/SHA256/SHA384/SHA512/PBKDF2 派生密钥，并可跳过前 N 字节密钥流（drop=768 是 RC4-drop768）。" +
         "适用于 RC4 型加密器以及密钥已恢复的勒索文件。";
 
     public IReadOnlyList<EngineOption> Options { get; } = new[]
@@ -43,8 +43,9 @@ public sealed class Rc4KeyEngine : IFileDecryptEngine
                 "md5" => 16,
                 "sha1" => 20,
                 "sha256" => 32,
+                "sha384" => 48,
                 "sha512" => 64,
-                "pbkdf2-sha1" or "pbkdf2-sha256" => 32,
+                "pbkdf2-sha1" or "pbkdf2-sha256" or "pbkdf2-sha512" => 32,
                 _ => material.Length
             };
             key = CryptoPrimitives.DeriveKey(material, derivation, derivedLength);
