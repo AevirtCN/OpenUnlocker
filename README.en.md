@@ -73,11 +73,16 @@ There is no such thing as a complete list of ransomware encryption methods — n
 
 > The WinUI 3 `NavigationView` shell has six pages — Scan / Decrypt / Library / Methods / Guide / About — responsive to window size with light and dark themes. All screenshots below are captured from the real running application.
 
-| Scan & Identify: read-only walk and family matching | Decrypt & Key Recovery: real file restoration |
-| --- | --- |
-| ![Scan & Identify](docs/assets/screenshot-scan.png) | ![Decrypt result](docs/assets/screenshot-decrypt.png) |
+<p align="center">
+  <img src="docs/assets/screenshot-scan.png" alt="Scan &amp; Identify: read-only walk and family matching" width="49%" />
+  <img src="docs/assets/screenshot-decrypt.png" alt="Decrypt &amp; Key Recovery: real file restoration" width="49%" />
+</p>
+<p align="center"><sub>Left: Scan &amp; Identify (ScanPage) · Right: Decrypt &amp; Key Recovery (DecryptPage)</sub></p>
 
-![Dark theme · Ransomware Library](docs/assets/screenshot-database-dark.png)
+<p align="center">
+  <img src="docs/assets/screenshot-database-dark.png" alt="Dark theme · Ransomware Library" width="100%" />
+</p>
+<p align="center"><sub>Dark theme · Ransomware Library (DatabasePage)</sub></p>
 
 ---
 

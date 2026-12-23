@@ -74,11 +74,16 @@
 
 > 主窗口为 WinUI 3 `NavigationView` 布局：左侧六个导航项（扫描 / 解密 / 库 / 方法 / 指南 / 关于），页面随窗口自适应，支持浅色 / 深色主题。以下均为程序真实运行时截图。
 
-| 扫描与识别：只读遍历并识别家族 | 解密与密钥恢复：真实还原文件 |
-| --- | --- |
-| ![扫描与识别](docs/assets/screenshot-scan.png) | ![解密结果](docs/assets/screenshot-decrypt.png) |
+<p align="center">
+  <img src="docs/assets/screenshot-scan.png" alt="扫描与识别：只读遍历并识别家族" width="49%" />
+  <img src="docs/assets/screenshot-decrypt.png" alt="解密与密钥恢复：真实还原文件" width="49%" />
+</p>
+<p align="center"><sub>左：扫描与识别（ScanPage） · 右：解密与密钥恢复（DecryptPage）</sub></p>
 
-![深色主题 · 勒索软件库](docs/assets/screenshot-database-dark.png)
+<p align="center">
+  <img src="docs/assets/screenshot-database-dark.png" alt="深色主题 · 勒索软件库" width="100%" />
+</p>
+<p align="center"><sub>深色主题 · 勒索软件库（DatabasePage）</sub></p>
 
 ---
 
@@ -95,7 +100,7 @@
 
 ### 用 Visual Studio 2022
 
-1. 打开仓库根目录的 `OpenUnlocker.sln`（内含 Core、App、Tests 三个项目）。
+1. 打开仓库根目录的 `OpenUnlocker.sln`（内含 Core、App、Cli、Tests 四个项目）。
 2. 平台选择 **x64**，配置选择 **Release**。
 3. 按 F5 运行，或「生成 → 发布」得到可执行文件。
 
@@ -105,7 +110,10 @@
 # 1. 运行核心库测试（跨平台）
 dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Release
 
-# 2. 构建 WinUI 3 桌面应用（非打包 / 自包含 Windows App SDK）
+# 2. 命令行工具 CLI（跨平台，发布为 Windows x64 单文件 ou.exe）
+dotnet publish src\OpenUnlocker.Cli\OpenUnlocker.Cli.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o cli-out
+
+# 3. 构建 WinUI 3 桌面应用（非打包 / 自包含 Windows App SDK）
 #    方式 A（推荐）：使用 Visual Studio 的 MSBuild（已安装 VS 2022 后，在「开发者 PowerShell」中可直接调用 msbuild）
 msbuild src\OpenUnlocker.App\OpenUnlocker.App.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:WindowsAppSDKSelfContained=true /m
 
@@ -113,7 +121,7 @@ msbuild src\OpenUnlocker.App\OpenUnlocker.App.csproj /restore /p:Configuration=R
 dotnet build src\OpenUnlocker.App\OpenUnlocker.App.csproj -c Release -p:Platform=x64
 ```
 
-> 说明：WinUI 3（Windows App SDK）的 XAML 编译依赖 Visual Studio 的 MSBuild 任务（`PriGen` / `AppxPackage`），**只装纯 .NET SDK 的机器上 `dotnet build` 可能报 `MSB4062 ... ExpandPriContent`**；这时请改用方式 A，或在 Visual Studio 2022 里直接构建。本仓库的 GitHub Actions 工作流使用 `msbuild` 在 `windows-latest` 上实测通过（生成 `OpenUnlocker.dll` 并打包上传 `OpenUnlocker-win-x64` 制品）。
+> 说明：WinUI 3（Windows App SDK）的 XAML 编译依赖 Visual Studio 的 MSBuild 任务（`PriGen` / `AppxPackage`），**只装纯 .NET SDK 的机器上 `dotnet build` 可能报 `MSB4062 ... ExpandPriContent`**；这时请改用方式 A，或在 Visual Studio 2022 里直接构建。本仓库的 GitHub Actions 工作流使用 `msbuild` 在 `windows-latest` 上实测通过（生成 `OpenUnlocker.dll` 并打包上传 `OpenUnlocker-win-x64` 制品，同时构建冒烟测试并上传命令行 `OpenUnlocker-cli-win-x64` 制品）。
 
 构建产物位于 `src\OpenUnlocker.App\bin\x64\Release\net8.0-windows10.0.19041.0\win-x64\OpenUnlocker.exe`（不同 SDK 版本路径可能略有差异）。项目设置为 `WindowsPackageType=None` + `WindowsAppSDKSelfContained=true`，无需安装 Windows App Runtime 即可直接运行。
 
@@ -237,7 +245,7 @@ ou methods [--json] | guide [家族ID] | version | help
 | `xor-keyed` | XOR / ADD / SUB 已知密钥 | 是 | 已知短密钥或口令，支持 XOR/ADD/SUB、Hex/UTF8/Base64 密钥格式及重复方式。 |
 | `aes-key` | AES 密钥解密 | 是 | 拿到 AES 会话密钥或口令后的文件还原：CBC / ECB / CFB-128 / CTR，128/192/256 位，raw/MD5/SHA1/SHA256/SHA384/SHA512/PBKDF2(SHA1/SHA256/SHA512) 派生（PBKDF2 盐支持 Hex 或 Base64），IV 取全零/密文前缀/密文后缀/固定值，PKCS7/无填充/零填充；新增家族参数预设 `preset=hiddentear`（一键套用 HiddenTear 默认参数）。 |
 | `rc4-key` | RC4 密钥解密 | 是 | 拿到 RC4 会话密钥或口令后的还原，支持多种派生方式（含 SHA-384、PBKDF2-SHA512）与 drop 字节数（0/256/768/3072，常见于 RC4 变种）。 |
-| `stream-cipher-key` | ChaCha20 / XChaCha20 / Salsa20 流密码解密 | 是 | 新增。拿到 32 字节密钥后的流密码还原：`algorithm` 可选 chacha20（12 字节 nonce，也兼容 8 字节 nonce 的 64 位计数器原版）、xchacha20（24 字节 nonce，HChaCha20 派生子密钥）、salsa20（8 字节 nonce）；支持初始块计数器、任意密钥派生（raw 直接作 32 字节密钥）与 PBKDF2 盐/迭代。覆盖使用 ChaCha20/Salsa20 的勒索软件在密钥泄露、内存取证或密钥流复用后的还原本体（如 Black Basta 的 keystream 利用、Hive/STOP 类 Salsa20 变种）。 |
+| `stream-cipher-key` | ChaCha20 / XChaCha20 / Salsa20 流密码解密 | 是 | 新增。拿到 32 字节密钥后的流密码还原：`algorithm` 可选 chacha20（12 字节 nonce，也兼容 8 字节 nonce 的 64 位计数器原版）、xchacha20（24 字节 nonce，HChaCha20 派生子密钥）、salsa20（8 字节 nonce）；支持初始块计数器、任意密钥派生（raw 直接作 32 字节密钥）与 PBKDF2 盐/迭代。覆盖使用 ChaCha20/Salsa20 的勒索软件在密钥泄露、内存取证或密钥流复用后的还原本体（如 Black Basta 的 keystream 利用、STOP/Djvu 等 Salsa20 变种）。 |
 | `xtea-key` | TEA / XTEA / XXTEA 密钥解密 | 是 | 新增。拿到 16 字节密钥后的分组密码还原：`algorithm` 可选 xtea / tea / xxtea；TEA/XTEA 支持 ECB / CBC、32 或 64 轮、小端或大端字序、IV、PKCS7 / 无填充 / 零填充；XXTEA 为整文件变长分组模式（自动按 4 字节字长度处理）；支持密钥派生与 PBKDF2 盐/迭代。覆盖使用 TEA 家族的勒索软件（部分 Petya 系/自制锁/老式变种）。 |
 
 ### 密钥恢复引擎（`IKeyRecoveryEngine`，3 个）
@@ -302,7 +310,7 @@ ou methods [--json] | guide [家族ID] | version | help
 OpenUnlocker/
 ├─ LICENSE                      AGPL-3.0 全文
 ├─ OpenUnlocker.sln             Visual Studio 解决方案（Core / App / Cli / Tests）
-├─ README.md
+├─ README.md / README.en.md     简体中文 / English
 ├─ CONTRIBUTING.md / SECURITY.md / CHANGELOG.md
 ├─ docs/
 │  ├─ DECRYPTION-METHODS.md     16 类方法与各引擎参数详解
