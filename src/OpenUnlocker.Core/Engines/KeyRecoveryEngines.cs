@@ -144,6 +144,8 @@ public sealed class KeySearchEngine : IKeyRecoveryEngine
         var algos = request.GetOption("algorithms", "aes").ToLowerInvariant();
         var useAes = algos.Contains("aes");
         var useRc4 = algos.Contains("rc4");
+        if (!useAes && !useRc4)
+            return EngineResult.Fail("尝试算法只能是 aes / aes,rc4 / rc4");
         var start = Math.Max(0, request.GetInt("startOffset", 0));
         var maxScan = request.GetInt("maxScanMb", 64);
         long limit = material.Length;
@@ -256,7 +258,11 @@ public sealed class KeySearchEngine : IKeyRecoveryEngine
         }
 
         if (hint != null && hintLen > 0)
-            return buffer.AsSpan(0, hintLen).SequenceEqual(hint.AsSpan(0, hintLen));
+        {
+            // 提示可能比样本主体更长（例如 48 字节样本 + 64 字节提示），只比较实际解出的部分
+            var n = Math.Min(hintLen, buffer.Length);
+            return buffer.AsSpan(0, n).SequenceEqual(hint.AsSpan(0, n));
+        }
         return FileSignatureInspector.StrongScore(buffer) >= 0.8;
     }
 
@@ -283,7 +289,10 @@ public sealed class KeySearchEngine : IKeyRecoveryEngine
         }
 
         if (hint != null && hintLen > 0)
-            return plain[..hintLen].SequenceEqual(hint.AsSpan(0, hintLen));
+        {
+            var cmp = Math.Min(hintLen, n);
+            return plain[..cmp].SequenceEqual(hint.AsSpan(0, cmp));
+        }
         return FileSignatureInspector.StrongScore(plain[..n]) >= 0.8;
     }
 }

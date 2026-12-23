@@ -273,11 +273,14 @@ internal static class Program
         var files = ExpandFiles(a.Positional.Skip(1)).ToList();
         if (files.Count == 0) throw new UsageException("没有可解密的文件（请提供文件路径或包含文件的目录）");
 
+        var options = BuildOptions(engine.Options, a.Sets, engineId);
+
         byte[]? key = null;
         var keyText = a.Get("key");
         if (!string.IsNullOrEmpty(keyText))
         {
-            var format = (a.Get("key-format") ?? "hex").ToLowerInvariant();
+            // --key-format 优先；未指定时沿用引擎自身的 keyFormat 选项（如 xor-keyed 的 --set keyFormat=utf8）
+            var format = (a.Get("key-format") ?? (options.TryGetValue("keyFormat", out var kf) ? kf : "hex") ?? "hex").ToLowerInvariant();
             key = format switch
             {
                 "utf8" or "text" => Encoding.UTF8.GetBytes(keyText),
@@ -289,8 +292,14 @@ internal static class Program
         if (engine.NeedsKeyMaterial && key == null)
             throw new UsageException($"引擎 {engine.Id} 需要密钥：请用 --key 提供（默认按十六进制解析，可用 --key-format utf8/base64）");
 
-        var options = BuildOptions(engine.Options, a.Sets, engineId);
-        var request = new EngineRequest { Key = key, Passphrase = keyText, Options = options };
+        var request = new EngineRequest
+        {
+            Key = key,
+            Passphrase = keyText,
+            KnownPlaintext = ReadBytesOrText(a.Get("plaintext")),
+            KnownCiphertext = ReadBytesOrText(a.Get("cipher")),
+            Options = options,
+        };
 
         var outputDir = a.Get("out") ?? Path.Combine(Directory.GetCurrentDirectory(), "OpenUnlocker_Restored");
         var jobs = int.TryParse(a.Get("jobs"), out var jn) ? Math.Max(1, jn) : Math.Max(1, Environment.ProcessorCount);
@@ -350,7 +359,7 @@ internal static class Program
         {
             PrivateKeyText = ReadTextOrFile(a.Get("private-key")),
             KnownPlaintext = ReadBytesOrText(a.Get("plaintext")),
-            CipherSample = ReadHead(a.Get("sample"), 512),
+            CipherSample = ReadCipherSample(a.Get("sample"), options.TryGetValue("cipherLayout", out var layout) ? layout : "raw"),
             Options = options,
         };
 
@@ -438,8 +447,21 @@ internal static class Program
         var len = (int)Math.Min(maxBytes, fs.Length);
         if (len <= 0) return null;
         var buffer = new byte[len];
-        var read = fs.Read(buffer, 0, len);
+        var read = fs.ReadAtLeast(buffer, len, throwOnEndOfStream: false);
         return read == len ? buffer : buffer[..read];
+    }
+
+    /// <summary>读取加密文件样本。iv-suffix 布局的 IV 位于文件末尾，必须读完整文件，不能只取前 512 字节。</summary>
+    private static byte[]? ReadCipherSample(string? path, string layout)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        if (!File.Exists(path)) throw new UsageException($"文件不存在：{path}");
+        if (!layout.Equals("iv-suffix", StringComparison.OrdinalIgnoreCase)) return ReadHead(path, 512);
+
+        var info = new FileInfo(path);
+        if (info.Length > 128L * 1024 * 1024) throw new UsageException("iv-suffix 布局需要读取完整样本文件，样本不应超过 128 MB");
+        var bytes = File.ReadAllBytes(path);
+        return bytes.Length == 0 ? null : bytes;
     }
 
     private static string FormatSize(long bytes)
@@ -464,7 +486,9 @@ OpenUnlocker CLI — 开源勒索文件识别与解密工具（AGPL-3.0-only）
       --no-recursive                不递归子目录
   decrypt <引擎ID> [--key 值] ...  用指定引擎批量解密文件（默认输出到 ./OpenUnlocker_Restored，绝不覆盖原件）
       --key <密钥>                  密钥文本（默认按 hex 解析）
-      --key-format hex|base64|utf8  密钥格式（默认 hex）
+      --key-format hex|base64|utf8  密钥格式（默认 hex 或引擎的 keyFormat 选项）
+      --plaintext <文本|@文件>      已知明文样本（keystream-recovery 用）
+      --cipher <文本|@文件>         与已知明文对应的密文样本（keystream-recovery 用）
       --set 选项=值                 可重复，设置引擎参数（见 `ou engines`）
       --out <目录>                  输出目录
       --base-dir <目录>             计算相对路径的基准目录
@@ -489,6 +513,7 @@ OpenUnlocker CLI — 开源勒索文件识别与解密工具（AGPL-3.0-only）
   ou decrypt shortkey-bruteforce --set maxKeyLength=3 --out D:\Restored D:\Encrypted\*.xorist
   ou decrypt aes-key --key 00112233445566778899aabbccddeeff --set mode=CBC --set ivSource=zeros --set padding=none D:\Encrypted
   ou decrypt stream-cipher-key --key <32字节hex> --set algorithm=salsa20 --set nonceHex=0102030405060708 D:\Encrypted
+  ou decrypt keystream-recovery --plaintext @original.pdf --cipher @original.pdf.locky --out D:\Restored D:\Encrypted
   ou recover key-search dump.bin --sample sample.enc --plaintext "%PDF-1.7" --set algorithms=aes,rc4
   ou recover rsa-unwrap victim.key --private-key @private.pem
 """);

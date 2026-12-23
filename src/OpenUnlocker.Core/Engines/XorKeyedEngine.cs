@@ -37,6 +37,8 @@ public sealed class XorKeyedEngine : IFileDecryptEngine
         if (key == null) return EngineResult.Fail(error);
 
         var mode = request.GetOption("mode", "xor").ToLowerInvariant();
+        if (mode is not ("xor" or "add" or "sub"))
+            return EngineResult.Fail("变换模式只能是 xor / add / sub");
         var repeat = request.GetBool("repeat", true);
         var plain = CryptoPrimitives.ApplyKeystream(data, key, mode, repeat);
 

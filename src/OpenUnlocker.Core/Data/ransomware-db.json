@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-21",
+  "updated": "2026-12-23",
   "attribution": "特征库由 OpenUnlocker 社区维护，数据综合公开的勒索软件分析报告、No More Ransom / Emsisoft / Avast / Kaspersky / KISA / CISA 等官方目录与解密器支持列表，以及《勒索软件解密方法整理》（2026-12，144 项资料汇编）整理；解密能力以各厂商页面实时说明为准。",
   "methods": [
     {
@@ -224,7 +224,7 @@
       ],
       "algorithm": "固定短密钥（常见 1–4 字节）循环 XOR/ADD 加密；扩展名因变体而异",
       "status": "free",
-      "engine": "xor-bruteforce",
+      "engine": "shortkey-bruteforce",
       "tool": "OpenUnlocker XOR 引擎 / Kaspersky XoristDecryptor",
       "url": "https://noransom.kaspersky.com/",
       "notes": "先用内置“XOR 暴力破解（1–2 字节）”直接试解；密钥更长时用已知明文密钥流恢复或在“XOR 已知密钥”中输入注册表/样本中提取的密钥。"
@@ -253,7 +253,7 @@
       ],
       "algorithm": "早期用固定密钥 XOR；后变为不可逆的 .crypted AES 变体（NemucodAES）",
       "status": "partial",
-      "engine": "xor-bruteforce",
+      "engine": "shortkey-bruteforce",
       "tool": "OpenUnlocker XOR 引擎（仅旧 XOR 变体）",
       "url": "https://www.nomoreransom.org/en/decryption-tools.html",
       "notes": "旧 XOR 变体可一键暴力解密；后期 NemucodAES 变体无公开解法，请保留样本。"
@@ -1137,8 +1137,7 @@
       ],
       "firstSeen": "2020-03",
       "extensions": [
-        ".nefilim",
-        ".NEFILIM"
+        ".nefilim"
       ],
       "noteNames": [
         "NEFILIM_README.txt",
@@ -2461,7 +2460,7 @@
       ],
       "algorithm": "AES-256-CBC；key/iv 由 PBKDF2 派生（密钥硬编码于样本、盐已知，AES IV 保存在勒索信的用户 ID 中），会话密钥经 RSA 封装",
       "status": "free",
-      "engine": "aes-key（PBKDF2 派生）",
+      "engine": "aes-key",
       "tool": "奇安信 RedDrip7/Hakbit_decryptor",
       "url": "https://github.com/RedDrip7/Hakbit_decryptor",
       "notes": "奇安信 2019-11 首发解密工具并开源：只需勒索信（用户 ID 内含 AES IV）与加密文件即可还原 key/iv 并解密。.crypted 扩展名与 Nemucod 重叠，请结合勒索信 HELP_ME_RECOVER_MY_FILES.txt 判断。"
@@ -2528,7 +2527,7 @@
       ],
       "algorithm": "AES-256-CBC；System.Random 生成 20 字符口令，经 Rfc2898DeriveBytes（1000 次迭代、静态盐）派生 key/iv，RSA-1024 封装",
       "status": "free",
-      "engine": "aes-key（PBKDF2 派生）",
+      "engine": "aes-key",
       "tool": "Truesec TSDecryptors（GPLv3，No More Ransom 分发）",
       "url": "https://github.com/Truesec/TSDecryptors",
       "notes": "Chaos 家族衍生。注意：Onyx 会把大于 2 MB 的文件直接覆盖为随机垃圾数据，这类文件无法恢复。"
@@ -2549,7 +2548,7 @@
       ],
       "algorithm": "AES-256-CBC；System.Random 生成 20 字符口令，经 Rfc2898DeriveBytes（1000 次迭代、静态盐）派生 key/iv",
       "status": "free",
-      "engine": "aes-key（PBKDF2 派生）",
+      "engine": "aes-key",
       "tool": "Truesec TSDecryptors（GPLv3，No More Ransom 分发）",
       "url": "https://github.com/Truesec/TSDecryptors",
       "notes": "Chaos 家族衍生；Truesec 分析并开源 GPLv3 解密器（TSDecryptors），亦发布于 No More Ransom。"
@@ -2570,7 +2569,7 @@
       ],
       "algorithm": "AES-256-CBC；System.Random 生成 20 字符口令，经 Rfc2898DeriveBytes（1000 次迭代、静态盐）派生 key/iv",
       "status": "free",
-      "engine": "aes-key（PBKDF2 派生）",
+      "engine": "aes-key",
       "tool": "Truesec TSDecryptors（GPLv3，No More Ransom 分发）",
       "url": "https://github.com/Truesec/TSDecryptors",
       "notes": "Chaos 家族衍生（AstraLocker 曾以恶意软件即服务形态分发）；Yashma 的加密扩展名由 Builder 自定义（常见为随机 4 字符），不能仅凭扩展名识别，需结合勒索信与样本判断。Truesec 开源解密器覆盖该系受影响变种（Chaos 系修复前版本）。"

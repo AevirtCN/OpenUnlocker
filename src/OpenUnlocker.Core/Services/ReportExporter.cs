@@ -24,7 +24,7 @@ public static class ReportExporter
         var sb = new StringBuilder();
         sb.AppendLine("# OpenUnlocker 扫描报告");
         sb.AppendLine();
-        sb.AppendLine($"- **扫描目录**：`{report.RootPath}`");
+        sb.AppendLine($"- **扫描目录**：`{(report.RootPath ?? "").Replace("`", "'")}`");
         sb.AppendLine($"- **开始时间**：{report.StartedAt:yyyy-MM-dd HH:mm:ss zzz}");
         sb.AppendLine($"- **用时**：{report.Elapsed.TotalSeconds:0.0} 秒");
         sb.AppendLine($"- **检查文件**：{report.FilesInspected:N0} 个（{FormatSize(report.BytesInspected)}）");

@@ -57,13 +57,17 @@ public sealed class XorBruteForceEngine : IFileDecryptEngine
             default: return EngineResult.Fail("变换模式只能是 auto / xor / add / sub");
         }
         var minScore = 0.6;
-        _ = double.TryParse(request.GetOption("minScore", "0.6"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out minScore);
+        if (!double.TryParse(request.GetOption("minScore", "0.6"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsedMin))
+            return EngineResult.Fail("最低置信阈值 minScore 必须是 0–1 之间的小数");
+        if (double.IsNaN(parsedMin) || parsedMin < 0 || parsedMin > 1)
+            return EngineResult.Fail("最低置信阈值 minScore 必须在 0–1 之间");
+        minScore = parsedMin;
 
         var sample = data.AsSpan(0, Math.Min(data.Length, 512)).ToArray();
 
         double bestScore = -1;
         byte[]? bestKey = null;
-        int bestMode = 0;
+        int bestMode = modes[0];
 
         for (var mi = 0; mi < modes.Length; mi++)
         {

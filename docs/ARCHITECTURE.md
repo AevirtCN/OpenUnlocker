@@ -97,7 +97,7 @@ OpenUnlocker 由三个项目加一组测试组成，核心逻辑与界面严格�
   - `DatabasePage`：搜索框 + 状态下拉 + 左侧家族列表 + 右侧详情面板（未选中时显示空态提示）；
   - `MethodsPage`：16 类方法列表（10 类加密方案 + 6 类按攻击面归纳的获取/恢复方法）+ 文件引擎列表（7 个）+ 密钥恢复引擎列表（3 个）；
   - `GuidePage`：警告 `InfoBar` + 8 步流程时间线 + 外部资源卡片；
-  - `AboutPage`：版本（动态读取程序集版本，当前 1.0.3）/ 许可 / 仓库 / 功能速览 / 资料来源 / 免责声明。
+  - `AboutPage`：版本（动态读取程序集版本，当前 1.0.4）/ 许可 / 仓库 / 功能速览 / 资料来源 / 免责声明。
 
 ## 3. OpenUnlocker.Cli（命令行工具）
 
@@ -107,13 +107,14 @@ OpenUnlocker 由三个项目加一组测试组成，核心逻辑与界面严格�
 
 ## 4. 测试（`tests/OpenUnlocker.Core.Tests`）
 
-xUnit（2.9.2）+ Microsoft.NET.Test.Sdk（17.11.1），共 90 个用例，分四个文件：
+xUnit（2.9.2）+ Microsoft.NET.Test.Sdk（17.11.1），共 108 个用例，分五个文件：
 
 - `EngineTests.cs`：特征库完整性、扩展名/勒索信匹配、通用文件名不误报；`FileSignatureInspector`；`key-search`（AES/RC4、raw 与 iv-prefix）、`rsa-unwrap`（PKCS#1 / OAEP）、`pem-extract`；
 - `CryptoEngineTests.cs`：AES 各模式与派生、RC4 标准向量与 drop、XOR 暴破（1/2 字节）、已知明文密钥流恢复（xor/add/sub）、`xor-keyed`；
+- `V104RegressionTests.cs`（v1.0.4 新增）：短密钥暴破 `minScore` 校验与失败模式提示、`xor-keyed` 非法 `mode`、AES/XTEA 非法枚举参数、12 字节 nonce 计数器上限、`key-search` 提示长于样本（AES/RC4）与非法 `algorithms`、全零开头 ISO 预筛、单文件扫描、通用文件名勒索信内容标记识别、并行解密进度回调串行化、特征库引擎 ID / 扩展名一致性与报告反引号转义；
 - `V103EngineTests.cs`（v1.0.3 新增）：`shortkey-bruteforce`（auto / 3 字节 XOR / SUB / 评分 / 别名）、`stream-cipher-key`（ChaCha20 / XChaCha20 / Salsa20 向量、计数器、派生）、`xtea-key`（XTEA / TEA / CBC 大端 64 轮 / XXTEA）、AES 预设与 Base64 盐 / 新 KDF、RSA 自动填充与 Base64 DER、`key-search` iv-suffix、47 条魔数签名与短密钥预筛、`ReportExporter`；
 - `ServiceTests.cs`：`DecryptService`（不覆盖、`.restored` 命名、剥离扩展名、统计、并行与同名冲突、取消）、`FileScanner`（隐藏文件 / 只读 / 识别加密文件与勒索信）、`RecoveryGuide`。
 
 ## 5. CI
 
-`.github/workflows/build.yml` 在 `windows-latest` 上：checkout → setup-dotnet 8 → `dotnet test` 运行 Core 测试（90 项）→ `dotnet build` / `dotnet publish` 发布命令行（`win-x64` 自包含单文件 `cli-out/ou.exe`）→ 冒烟测试（`ou version` / `ou engines`）→ 上传 `OpenUnlocker-cli-win-x64` 制品 → `microsoft/setup-msbuild` → `msbuild OpenUnlocker.App.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:WindowsAppSDKSelfContained=true` 构建 WinUI 3 应用 → 上传 `OpenUnlocker-win-x64` 构建产物 artifact（非打包自包含，含 `OpenUnlocker.exe` 及 Windows App SDK 运行时）。
+`.github/workflows/build.yml` 在 `windows-latest` 上：checkout → setup-dotnet 8 → `dotnet test` 运行 Core 测试（108 项）→ `dotnet build` / `dotnet publish` 发布命令行（`win-x64` 自包含单文件 `cli-out/ou.exe`）→ 冒烟测试（`ou version` / `ou engines`）→ 上传 `OpenUnlocker-cli-win-x64` 制品 → `microsoft/setup-msbuild` → `msbuild OpenUnlocker.App.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:WindowsAppSDKSelfContained=true` 构建 WinUI 3 应用 → 上传 `OpenUnlocker-win-x64` 构建产物 artifact（非打包自包含，含 `OpenUnlocker.exe` 及 Windows App SDK 运行时）。

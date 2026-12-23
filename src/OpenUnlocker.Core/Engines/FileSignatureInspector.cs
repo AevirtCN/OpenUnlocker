@@ -94,6 +94,11 @@ public static class FileSignatureInspector
         if (head[0] == 0xEF && head[1] == 0xBB && head[2] == 0xBF) return true;
         if ((head[0] == 0xFF && head[1] == 0xFE) || (head[0] == 0xFE && head[1] == 0xFF)) return true;
 
+        // ISO9660 的魔数位于 0x8001 偏移，前 8 字节是全零的系统区；放行全零开头，避免预筛漏掉光盘镜像
+        var allZero = true;
+        for (var i = 0; i < 8; i++) if (head[i] != 0) { allZero = false; break; }
+        if (allZero) return true;
+
         // 强魔数前 4 字节 / ftyp @ 4
         var prefix = (head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3];
         if (Magic4Prefixes.Contains(prefix)) return true;

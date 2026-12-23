@@ -32,7 +32,7 @@ public sealed class XteaEngine : IFileDecryptEngine
         new EngineOption { Key = "rounds", Label = "轮数（TEA/XTEA，32 或 64 轮）", DefaultValue = "32", Choices = new[] { "32", "64" } },
         new EngineOption { Key = "keyDerivation", Label = "密钥派生", DefaultValue = "raw", Choices = CryptoPrimitives.Derivations, Help = "raw 表示把输入直接当作 16 字节原始密钥" },
         new EngineOption { Key = "endian", Label = "字字节序", DefaultValue = "little", Choices = new[] { "little", "big" }, Help = "每个 32 位字按小端或大端解释" },
-        new EngineOption { Key = "ivHex", Label = "CBC 初始向量（16 位 Hex）", DefaultValue = "0000000000000000" },
+        new EngineOption { Key = "ivHex", Label = "CBC 初始向量（16 个 Hex 字符 = 8 字节）", DefaultValue = "0000000000000000" },
         new EngineOption { Key = "padding", Label = "填充（TEA/XTEA）", DefaultValue = "pkcs7", Choices = new[] { "pkcs7", "none", "zero" } },
         new EngineOption { Key = "saltHex", Label = "PBKDF2 盐（Hex，可空）", DefaultValue = "" },
         new EngineOption { Key = "iterations", Label = "PBKDF2 迭代次数", DefaultValue = "1000" },
@@ -71,7 +71,9 @@ public sealed class XteaEngine : IFileDecryptEngine
         }
 
         var k = new uint[4];
-        var bigEndian = request.GetOption("endian", "little").Equals("big", StringComparison.OrdinalIgnoreCase);
+        var endianOpt = request.GetOption("endian", "little").ToLowerInvariant();
+        if (endianOpt is not ("little" or "big")) return EngineResult.Fail("字字节序只能是 little / big");
+        var bigEndian = endianOpt == "big";
         for (var i = 0; i < 4; i++) k[i] = ReadU32(key.AsSpan(i * 4, 4), bigEndian);
 
         byte[] plain;
@@ -85,6 +87,8 @@ public sealed class XteaEngine : IFileDecryptEngine
         {
             var mode = request.GetOption("mode", "ECB").ToUpperInvariant();
             if (mode is not ("ECB" or "CBC")) return EngineResult.Fail("分组模式只能是 ECB / CBC");
+            var paddingOpt = request.GetOption("padding", "pkcs7").ToLowerInvariant();
+            if (paddingOpt is not ("pkcs7" or "none" or "zero")) return EngineResult.Fail("填充只能是 pkcs7 / none / zero");
             if (data.Length % 8 != 0) return EngineResult.Fail($"密文长度（{data.Length}）不是 8 字节的倍数，无法按 TEA/XTEA 分组解密");
 
             uint[] kw = k;
@@ -115,7 +119,7 @@ public sealed class XteaEngine : IFileDecryptEngine
             }
             plain = output;
 
-            var padding = request.GetOption("padding", "pkcs7").ToLowerInvariant();
+            var padding = paddingOpt;
             if (padding == "pkcs7")
             {
                 var pad = plain.Length > 0 ? plain[^1] : 0;

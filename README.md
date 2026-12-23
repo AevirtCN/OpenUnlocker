@@ -14,13 +14,13 @@
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Build](https://github.com/AevirtCN/OpenUnlocker/actions/workflows/build.yml/badge.svg)](https://github.com/AevirtCN/OpenUnlocker/actions/workflows/build.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)](https://github.com/AevirtCN/OpenUnlocker/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-90%20passed-brightgreen)](tests/OpenUnlocker.Core.Tests)
+[![Tests](https://img.shields.io/badge/tests-108%20passed-brightgreen)](tests/OpenUnlocker.Core.Tests)
 [![Stars](https://img.shields.io/github/stars/AevirtCN/OpenUnlocker?style=social)](https://github.com/AevirtCN/OpenUnlocker/stargazers)
 [![Gitee](https://img.shields.io/badge/Gitee-aevirtcn%2FOpenUnlocker-c71d23)](https://gitee.com/aevirtcn/OpenUnlocker)
 
-[下载 v1.0.3](#下载成品免安装) ｜ [功能总览](#它能做什么) ｜ [内置引擎](#内置引擎一览) ｜ [命令行 CLI](#命令行工具ouexe) ｜ [解密方法手册](docs/DECRYPTION-METHODS.md) ｜ [应急指南](#5-应急恢复指南guidepage)
+[下载 v1.0.4](#下载成品免安装) ｜ [功能总览](#它能做什么) ｜ [内置引擎](#内置引擎一览) ｜ [命令行 CLI](#命令行工具ouexe) ｜ [解密方法手册](docs/DECRYPTION-METHODS.md) ｜ [应急指南](#5-应急恢复指南guidepage)
 
-| 97 个勒索家族 | 188 个扩展名特征 | 10 个内置引擎 | 16 类加密方法 | 90 项自动化测试 |
+| 97 个勒索家族 | 188 个扩展名特征 | 10 个内置引擎 | 16 类加密方法 | 108 项自动化测试 |
 | :---: | :---: | :---: | :---: | :---: |
 | 免费 23 · 部分 55 · 需密钥 18 · 无解 1 | 47 条文件头魔数 | 7 文件型 + 3 密钥恢复 | 10 类方案 + 6 类攻击面 | 覆盖真实加密向量 |
 
@@ -38,8 +38,8 @@
 
 | 下载渠道 | 链接 |
 | --- | --- |
-| **GitHub Releases（推荐）** | [`OpenUnlocker-v1.0.3-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.3/OpenUnlocker-v1.0.3-win-x64.zip)（图形界面）<br>[`OpenUnlocker-v1.0.3-cli-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.3/OpenUnlocker-v1.0.3-cli-win-x64.zip)（命令行 `ou.exe`） |
-| **Gitee 发行版（国内）** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.3> |
+| **GitHub Releases（推荐）** | [`OpenUnlocker-v1.0.4-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.4/OpenUnlocker-v1.0.4-win-x64.zip)（图形界面）<br>[`OpenUnlocker-v1.0.4-cli-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.4/OpenUnlocker-v1.0.4-cli-win-x64.zip)（命令行 `ou.exe`） |
+| **Gitee 发行版（国内）** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.4> |
 
 > - 系统要求：Windows 10 1809（17763）及以上 / Windows 11，x64。
 > - 首次运行 SmartScreen 可能提示“未知发布者”——本程序未购买代码签名证书，点「更多信息 → 仍要运行」即可；所有源码公开在仓库内，也可以按下文自行编译。
@@ -135,7 +135,7 @@ v1.0.3 起随发行版提供独立的命令行工具（单文件、自包含，�
 
 ```text
 ou scan <路径> [--out 报告.md|.json] [--json] [--no-recursive]
-ou decrypt <引擎ID> [--key 值] [--key-format hex|base64|utf8] [--set 选项=值]... [--out 目录] [--jobs N] [--json] <文件或目录...>
+ou decrypt <引擎ID> [--key 值] [--key-format hex|base64|utf8] [--plaintext 文本|@文件] [--cipher 文本|@文件] [--set 选项=值]... [--out 目录] [--jobs N] [--json] <文件或目录...>
 ou recover <引擎ID> <材料文件> [--private-key 文本|@文件] [--sample 文件] [--plaintext 文本|@文件] [--set 选项=值]...
 ou engines [--json] | families [--status free|partial|key|none] [--search 词] [--json]
 ou methods [--json] | guide [家族ID] | version | help
@@ -144,7 +144,7 @@ ou methods [--json] | guide [家族ID] | version | help
 | 命令 | 说明 |
 | --- | --- |
 | `scan` | 只读扫描目录或单个文件，输出识别到的家族、加密文件数与处置建议；`--out report.md` 或 `--out report.json` 可同时导出 **Markdown / JSON 报告**（报告包含按家族汇总表、加密文件清单、方法建议，便于留档或提交工单）。 |
-| `decrypt` | 用指定引擎批量解密；默认输出到 `./OpenUnlocker_Restored`，绝不覆盖原件；默认并行度为 CPU 核数（`--jobs 1` 可改为串行）。例如：`ou decrypt shortkey-bruteforce --set maxKeyLength=3 --out D:\Restored D:\Encrypted`。 |
+| `decrypt` | 用指定引擎批量解密；默认输出到 `./OpenUnlocker_Restored`，绝不覆盖原件；默认并行度为 CPU 核数（`--jobs 1` 可改为串行）。例如：`ou decrypt shortkey-bruteforce --set maxKeyLength=3 --out D:\Restored D:\Encrypted`；`keystream-recovery` 用 `--plaintext @原件 --cipher @原件.后缀` 提供已知明文/密文对；未指定 `--key-format` 时沿用引擎自身的 `keyFormat` 选项（如 `--key secret --set keyFormat=utf8`）。 |
 | `recover` | 运行 `key-search`（内存转储找 AES/RC4 密钥）、`rsa-unwrap`（私钥解包会话密钥）、`pem-extract`（提取 PEM 私钥）。`--private-key @private.pem` 可直接从文件读取。 |
 | `engines` / `families` / `methods` / `guide` | 查看引擎与全部参数（`--json` 便于脚本读取）、检索特征库、查看方法库、查看通用或指定家族的恢复指南。 |
 | `version` | 显示 CLI 与核心库版本。 |
@@ -335,7 +335,7 @@ OpenUnlocker/
 │  │  ├─ ViewModels/            ObservableObject、Scan/Decrypt/Database ViewModel、条目 ViewModel
 │  │  └─ Services/PickerService 文件/文件夹选择器（WinRT 初始化窗口句柄）
 │  └─ OpenUnlocker.Cli/         命令行工具（net8.0，程序集名 ou，发布为单文件 ou.exe）
-└─ tests/OpenUnlocker.Core.Tests/  xUnit 90 项测试（引擎、服务、报告导出、特征库）
+└─ tests/OpenUnlocker.Core.Tests/  xUnit 108 项测试（引擎、服务、报告导出、特征库）
 ```
 
 ---
@@ -346,7 +346,7 @@ OpenUnlocker/
 dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Release
 ```
 
-当前 90 个测试全部通过，覆盖：
+当前 108 个测试全部通过，覆盖：
 
 - 特征库完整性（97 家族、扩展名/勒索信匹配、通用文件名不误报、JSON 必填字段）、新增家族（DoNex、WannaRen、Lorenz、SnowSoul、Onyx、Solidbit、Hakbit、ESXiArgs、AtomSilo/LockFile、BTCWare、Paradise、8base）与方法库 16 类校验；
 - `aes-key`（CBC/ECB/CFB/CTR、128/256 位、多派生方式、IV 前缀/固定、PKCS7/无填充）；
@@ -356,6 +356,7 @@ dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Rele
 - `DecryptService`（输出目录不覆盖、重名追加 `.restored`、剥离勒索扩展名、失败/跳过统计；v1.0.3 新增多核并行、同名输入并行写出不互相覆盖、取消令牌）；
 - `FileScanner`（只读扫描、隐藏文件、勒索信与加密文件识别）；
 - `RecoveryGuide`；
+- **v1.0.4 新增 16 项回归用例（`V104RegressionTests.cs`）**：短密钥暴破 `minScore` 非法值/失败模式提示、`xor-keyed` 非法 `mode`、AES/XTEA 非法枚举参数、12 字节 nonce 计数器 32 位上限、`key-search` 提示长于样本（AES/RC4）、非法 `algorithms`、全零开头 ISO 预筛、单文件扫描、通用文件名勒索信内容标记识别、并行解密进度回调串行化、特征库引擎 ID/扩展名一致性、报告反引号转义；
 - **v1.0.3 新增 33 项用例**：`shortkey-bruteforce`（auto / 单字节 XOR / 3 字节 XOR / 3 字节 SUB、明文评分、旧 ID 别名）、`stream-cipher-key`（ChaCha20 / XChaCha20 / Salsa20 参考向量、计数器、密钥派生）、`xtea-key`（XTEA / TEA / CBC 大端 64 轮 / XXTEA、密钥派生）、AES 预设与 Base64 盐 / 新 KDF、RSA 自动填充与 Base64 DER、`key-search` 的 iv-suffix、47 条魔数签名与短密钥预筛、`ReportExporter`（Markdown / JSON 转义与截断）。
 
 ---

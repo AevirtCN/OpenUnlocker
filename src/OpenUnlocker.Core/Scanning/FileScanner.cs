@@ -33,7 +33,8 @@ public sealed class FileScanner
         var sw = Stopwatch.StartNew();
         var startedAt = DateTimeOffset.Now;
 
-        if (!Directory.Exists(root))
+        var isSingleFile = File.Exists(root);
+        if (!isSingleFile && !Directory.Exists(root))
             throw new DirectoryNotFoundException($"目录不存在：{root}");
 
         var findings = new List<ScanFinding>();
@@ -51,10 +52,18 @@ public sealed class FileScanner
         };
 
         IEnumerable<string> files;
-        try { files = Directory.EnumerateFiles(root, "*", enumeration); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        if (isSingleFile)
         {
-            files = Array.Empty<string>();
+            // 支持直接扫描单个文件（CLI `ou scan file` 与 README 的承诺一致）
+            files = new[] { Path.GetFullPath(root) };
+        }
+        else
+        {
+            try { files = Directory.EnumerateFiles(root, "*", enumeration); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                files = Array.Empty<string>();
+            }
         }
 
         using var enumerator = files.GetEnumerator();
@@ -68,7 +77,8 @@ public sealed class FileScanner
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                continue;
+                // 枚举器抛错后状态不可靠，继续 MoveNext 可能反复抛错而死循环，直接结束遍历
+                break;
             }
 
             options.CancellationToken.ThrowIfCancellationRequested();
@@ -83,7 +93,8 @@ public sealed class FileScanner
 
                 // 1) 勒索信：先看文件名，再读头部内容做标记匹配
                 var nameMatch = _db.MatchNote(info.Name, null);
-                if (nameMatch.Count > 0)
+                // 通用文件名（readme.txt / info.txt 等）在只看文件名时被故意忽略，必须读内容标记再判定
+                if (nameMatch.Count > 0 || _db.IsGenericNoteName(info.Name))
                 {
                     var content = TryReadTextHead(current, options.MaxNoteReadBytes);
                     var id = RansomwareIdentifier.IdentifyNote(_db, info.Name, content);
@@ -195,7 +206,8 @@ public sealed class FileScanner
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             var buffer = new byte[(int)Math.Min(Math.Max(0, maxBytes), Math.Max(0, fs.Length))];
-            var read = fs.Read(buffer, 0, buffer.Length);
+            if (buffer.Length == 0) return "";
+            var read = fs.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
             if (read == 0) return "";
             // 过滤非文本字节（勒索信也可能是 HTML）
             var text = Encoding.UTF8.GetString(buffer, 0, read);

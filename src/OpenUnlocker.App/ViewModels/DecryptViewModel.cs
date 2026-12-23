@@ -212,8 +212,27 @@ public sealed class DecryptViewModel : ObservableObject
             var len = (int)Math.Min(maxBytes, fs.Length);
             if (len <= 0) return null;
             var buffer = new byte[len];
-            var read = fs.Read(buffer, 0, len);
+            var read = fs.ReadAtLeast(buffer, len, throwOnEndOfStream: false);
             return read == len ? buffer : buffer[..read];
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>读取加密文件样本。iv-suffix 布局的 IV 在文件末尾，必须读完整文件而不是前 512 字节。</summary>
+    private static byte[]? ReadCipherSample(string? path, string layout)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        if (!layout.Equals("iv-suffix", StringComparison.OrdinalIgnoreCase)) return ReadHead(path, 512);
+        try
+        {
+            using var fs = new FileStream(path.Trim(), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (fs.Length <= 0 || fs.Length > 128L * 1024 * 1024) return null;
+            var all = new byte[fs.Length];
+            fs.ReadAtLeast(all, all.Length, throwOnEndOfStream: false);
+            return all;
         }
         catch
         {
@@ -248,11 +267,12 @@ public sealed class DecryptViewModel : ObservableObject
                 if (!string.IsNullOrWhiteSpace(v)) options[opt.Key] = v;
             }
 
+            var layout = options.TryGetValue("cipherLayout", out var layoutOpt) ? layoutOpt : "raw";
             var request = new EngineRequest
             {
                 PrivateKeyText = PrivateKeyText,
                 KnownPlaintext = string.IsNullOrWhiteSpace(PlainHint) ? ReadHead(KnownPlainFile, 4096) : Encoding.UTF8.GetBytes(PlainHint.Trim()),
-                CipherSample = ReadHead(CipherSampleFile, 512),
+                CipherSample = ReadCipherSample(CipherSampleFile, layout),
                 Options = options,
             };
             var path = MaterialFile.Trim();
@@ -280,8 +300,10 @@ public sealed class DecryptViewModel : ObservableObject
                 {
                     if (result.KeyOut.Length is 16 or 24 or 32)
                     {
-                        var aes = FileEngines.FirstOrDefault(e => e.Id == "aes-key");
-                        if (aes != null) SelectedFileEngine = aes;
+                        // 命中 RC4 密钥时切到 rc4-key，其余（AES）切到 aes-key
+                        var targetId = result.Message.Contains("位 RC4", StringComparison.Ordinal) ? "rc4-key" : "aes-key";
+                        var target = FileEngines.FirstOrDefault(e => e.Id == targetId);
+                        if (target != null) SelectedFileEngine = target;
                     }
                 }
             }
@@ -342,13 +364,14 @@ public sealed class DecryptViewModel : ObservableObject
             if (!string.IsNullOrWhiteSpace(v)) options[opt.Key] = v;
         }
 
+        var layout = options.TryGetValue("cipherLayout", out var layoutOpt) ? layoutOpt : "raw";
         var request = new EngineRequest
         {
             Key = key,
             Passphrase = keyText.Length > 0 ? keyText : null,
             KnownPlaintext = string.IsNullOrWhiteSpace(PlainHint) ? ReadHead(KnownPlainFile, 4096) : Encoding.UTF8.GetBytes(PlainHint.Trim()),
             KnownCiphertext = ReadHead(KnownCipherFile, 4096),
-            CipherSample = ReadHead(CipherSampleFile, 512),
+            CipherSample = ReadCipherSample(CipherSampleFile, layout),
             Options = options,
         };
 

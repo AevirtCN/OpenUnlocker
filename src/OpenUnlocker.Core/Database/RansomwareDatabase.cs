@@ -113,6 +113,10 @@ public sealed class RansomwareDatabase
         "instructions.txt", "how to decrypt.txt", "decrypt.txt", "restore.txt"
     };
 
+    /// <summary>是否是过于通用的勒索信文件名（readme.txt 等），这类名字必须结合内容标记才能判定。</summary>
+    public bool IsGenericNoteName(string? fileName) =>
+        !string.IsNullOrWhiteSpace(fileName) && GenericNoteNames.Contains(fileName.Trim());
+
     public static string NormalizeExtension(string extension)
     {
         var e = extension.Trim().ToLowerInvariant();

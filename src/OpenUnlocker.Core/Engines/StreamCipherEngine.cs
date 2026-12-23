@@ -87,6 +87,12 @@ public sealed class StreamCipherEngine : IFileDecryptEngine
 
         if (!ulong.TryParse(request.GetOption("counter", "0"), out var counter))
             return EngineResult.Fail("初始计数器必须是非负整数");
+        // 12 字节 nonce（RFC 8439 ChaCha20 与 XChaCha20）的块计数器只有 32 位，超出的高位会被静默截断
+        if ((alg == "chacha20" && nonce.Length == 12) || alg == "xchacha20")
+        {
+            if (counter > uint.MaxValue)
+                return EngineResult.Fail("12 字节 nonce 的 ChaCha20 / XChaCha20 初始计数器只有 32 位（最大 4294967295）");
+        }
 
         var plain = alg switch
         {

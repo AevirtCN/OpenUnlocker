@@ -73,6 +73,7 @@ public sealed class DecryptService
         int ok = 0, failed = 0, skipped = 0;
         long restoredBytes = 0;
         var outputGate = new object();
+        var progressGate = new object();
 
         void Record(DecryptProgress progress)
         {
@@ -83,7 +84,8 @@ public sealed class DecryptService
                 case "skipped": Interlocked.Increment(ref skipped); break;
                 default: Interlocked.Increment(ref failed); break;
             }
-            job.OnProgress?.Invoke(progress);
+            // 并行解密时多个线程同时回调进度；串行化回调，避免控制台输出交错或 UI 回调重入
+            lock (progressGate) job.OnProgress?.Invoke(progress);
         }
 
         DecryptProgress SafeProcess(int i)

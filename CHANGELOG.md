@@ -2,11 +2,33 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)（主版本.次版本.修订号）。
 
-## [Unreleased]
+## [1.0.4] - 2026-12-23
+
+全项目审计版本：逐个模块复查 Core 引擎、扫描器、解密服务、报告导出、命令行与 WinUI 界面，修掉一批边界条件与真实误报缺陷，并补齐对应的回归测试。
 
 ### 修复
 
 - **修复 `shortkey-bruteforce` 在 AES 等密文上的误报**：此前仅凭 2–3 字节短魔数前缀（`MZ`、`BM`、`GZIP`、`ID3`、`BZh`）即可得分，而 2 字节密钥暴力破解会枚举全部 65536 种前缀，必然在任意密文开头“撞”出 `BM`/`MZ` 并误报成功（例：对合成 WannaCry 的 AES-128-CBC 文件报置信度 0.86，还原结果实为随机乱码）。现在这些短魔数必须通过结构字段复核才计分或被 `Identify` 识别：PE 校验 `e_lfanew` 指向 `PE\0\0`、BMP 校验保留位/像素偏移/DIB 头大小/宽高、GZIP 校验方法字节与保留标志位、ID3 校验版本与 syncsafe 大小、BZIP2 校验 `1AY&SY` 块魔数；`Score` / `StrongScore` / `Identify` 行为保持一致。新增回归测试覆盖短魔数结构校验与“AES-CBC 密文在 1/2 字节 `shortkey-bruteforce` 下必须失败”。
+- **`shortkey-bruteforce` 的 `minScore` 解析失败会变成 0**：`double.TryParse` 解析失败时把 `minScore` 覆盖成 `0`，相当于任何非零得分都算“成功”。现在非法或越界（不在 0–1）的 `minScore` 会直接报错并提示合法取值范围。
+- **`shortkey-bruteforce` 失败提示写错变换模式**：指定 `mode=add` / `sub` 但未找到候选时，提示里固定显示 `xor`。已改为报告实际尝试的模式。
+- **`xor-keyed` 传入非法 `mode` 时抛未捕获异常**：现在校验 `mode ∈ {xor, add, sub}`，非法值返回友好的失败消息而不是让异常冒泡到上层。
+- **`aes-key` / `xtea-key` 的非法枚举参数被静默当作默认值**：`padding`、`ivSource`、`endian` 拼错或传入未知值时以前会悄悄按 `none` / `zeros` / `little` 处理，得到看似成功却完全错误的结果；现在一律校验并报错。
+- **`stream-cipher-key` 12 字节 nonce 的计数器静默截断**：ChaCha20（12 字节 nonce）与 XChaCha20 的块计数器只有 32 位，传入 ≥ 2³² 的 `counter` 以前会按低 32 位计算导致解出乱码；现在会直接报错。8 字节 nonce 的 64 位计数器不受影响。
+- **`key-search` 的已知明文提示比密文样本长时越界/漏检**：`VerifyAes` 用提示长度去切只有十几二十字节的解密缓冲会抛 `ArgumentOutOfRangeException`；`MatchesRc4` 会拿提示中超出样本长度的字节去比较导致永远匹配不上。现在统一按“实际解出的长度”截断比较，并补了 AES-CBC（iv-prefix）与 RC4 两个回归用例。
+- **`key-search` 非法 `algorithms` 值静默返回“未找到”**：现在校验并提示只能是 `aes` / `aes,rc4` / `rc4`。
+- **短密钥暴破预筛漏掉 ISO9660 候选**：`LooksPlausiblePrefix` 只看前 8 字节，而 ISO 的 `CD001` 签名位于偏移 `0x8001`，导致预筛与 `Score` 不一致。现在全零开头也会放行（合法 ISO 的头部系统区正是 32 KB 全零），不会引入误报。
+- **扫描器不支持单个文件**：README 与 `ou scan --help` 都写明可扫描单个文件，但 `FileScanner.Scan` 只接受目录，`ou scan file.txt` 会直接报“目录不存在”。现在扫描单个文件也可用。
+- **扫描器漏掉“通用文件名 + 内容标记”的勒索信**：`README.txt`、`info.txt` 这类通用文件名在只按文件名匹配时被故意忽略（必须结合内容），但扫描器只有在文件名匹配后才读取内容，导致这类勒索信永远不会被识别。现在通用文件名也会读头部内容做标记匹配，同时保留“仅凭通用文件名不算证据”的防误报设计。
+- **扫描器枚举目录时异常可能死循环、读取头部可能短读**：枚举器抛错后由 `continue` 改为 `break`（避免反复抛错死循环）；文本头读取由单次 `Read` 改为 `ReadAtLeast`，避免文件未一次读完时漏掉标记。
+- **并行解密的进度回调未串行化**：多线程同时回调进度可能造成控制台日志交错或 UI 回调重入，现在用锁串行化。
+- **报告导出路径含反引号破坏 Markdown**：根路径里的 `` ` `` 现在会替换为 `'`。
+- **特征库数据清理**：`hakbit` / `onyx` / `solidbit` / `yashma-astralocker` 的 `engine` 由 `aes-key（PBKDF2 派生）` 改为真实引擎 ID `aes-key`；`xorist` / `nemucod` 的旧 ID `xor-bruteforce` 改为 `shortkey-bruteforce`；删除 `nefilim` 重复的 `.NEFILIM` 扩展名。新增一致性测试，保证引擎 ID 都能被 `EngineCatalog` 解析、扩展名均为小写且家族内不重复。
+- **命令行修复**：`decrypt` 新增 `--plaintext` / `--cipher`，此前完全没有办法给 `keystream-recovery` 提供“已知明文 + 对应密文”这对样本；`--key` 未显式指定 `--key-format` 时改用引擎自身的 `keyFormat` 选项（`ou decrypt xor-keyed --key secret --set keyFormat=utf8` 现在可直接用）；`recover key-search --sample` 在 `cipherLayout=iv-suffix` 时改为读取完整样本文件（IV 在文件末尾，只读前 512 字节永远找不到 IV）；`ReadHead` 改为 `ReadAtLeast`。
+- **WinUI 界面修复**：密钥搜索的内存样本读取同样支持 `iv-suffix`（读完整样本，上限 128 MB）；恢复出的密钥为 RC4 时自动切换到 `rc4-key` 而不是一律切到 `aes-key`；样本读取改为 `ReadAtLeast`。
+
+### 测试
+
+- 新增 `V104RegressionTests.cs`，16 项回归用例覆盖上述全部修复；自动化测试总数 92 → **108 项**，全部通过。
 
 ## [1.0.3] - 2026-12-21
 

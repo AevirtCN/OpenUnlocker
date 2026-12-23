@@ -14,13 +14,13 @@ One desktop app that walks you through the whole incident: **identify the ransom
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Build](https://github.com/AevirtCN/OpenUnlocker/actions/workflows/build.yml/badge.svg)](https://github.com/AevirtCN/OpenUnlocker/actions/workflows/build.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)](https://github.com/AevirtCN/OpenUnlocker/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-90%20passed-brightgreen)](tests/OpenUnlocker.Core.Tests)
+[![Tests](https://img.shields.io/badge/tests-108%20passed-brightgreen)](tests/OpenUnlocker.Core.Tests)
 [![Stars](https://img.shields.io/github/stars/AevirtCN/OpenUnlocker?style=social)](https://github.com/AevirtCN/OpenUnlocker/stargazers)
 [![Gitee](https://img.shields.io/badge/Gitee-aevirtcn%2FOpenUnlocker-c71d23)](https://gitee.com/aevirtcn/OpenUnlocker)
 
-[Download v1.0.3](#download-prebuilt-binaries) ｜ [What it does](#what-it-does) ｜ [Built-in engines](#built-in-engines) ｜ [CLI](#command-line-tool-ouexe) ｜ [Screenshots](#screenshots--ui) ｜ [Chinese README](README.md)
+[Download v1.0.4](#download-prebuilt-binaries) ｜ [What it does](#what-it-does) ｜ [Built-in engines](#built-in-engines) ｜ [CLI](#command-line-tool-ouexe) ｜ [Screenshots](#screenshots--ui) ｜ [Chinese README](README.md)
 
-| 97 ransomware families | 188 extension signatures | 10 built-in engines | 16 encryption methods | 90 automated tests |
+| 97 ransomware families | 188 extension signatures | 10 built-in engines | 16 encryption methods | 108 automated tests |
 | :---: | :---: | :---: | :---: | :---: |
 | 23 free · 55 partial · 18 key · 1 none | 47 magic signatures | 7 file + 3 key recovery | 10 schemes + 6 attack surfaces | real crypto vectors covered |
 
@@ -38,8 +38,8 @@ Don't want to build it yourself? Grab a release package — **unzip and double-c
 
 | Channel | Links |
 | --- | --- |
-| **GitHub Releases (recommended)** | [`OpenUnlocker-v1.0.3-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.3/OpenUnlocker-v1.0.3-win-x64.zip) (GUI)<br>[`OpenUnlocker-v1.0.3-cli-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.3/OpenUnlocker-v1.0.3-cli-win-x64.zip) (CLI, single-file `ou.exe`) |
-| **Gitee Releases (mirror, faster in mainland China)** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.3> |
+| **GitHub Releases (recommended)** | [`OpenUnlocker-v1.0.4-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.4/OpenUnlocker-v1.0.4-win-x64.zip) (GUI)<br>[`OpenUnlocker-v1.0.4-cli-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.4/OpenUnlocker-v1.0.4-cli-win-x64.zip) (CLI, single-file `ou.exe`) |
+| **Gitee Releases (mirror, faster in mainland China)** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.4> |
 
 > - Requirements: Windows 10 1809 (build 17763) or later / Windows 11, x64.
 > - Windows SmartScreen may warn about an "unknown publisher" on first launch (no code-signing certificate). Click **More info → Run anyway**; the full source is in this repository, and you can also build it yourself.
@@ -92,7 +92,7 @@ Since v1.0.3, every release ships a standalone CLI (single-file, self-contained,
 
 ```text
 ou scan <path> [--out report.md|.json] [--json] [--no-recursive]
-ou decrypt <engine-id> [--key <value>] [--key-format hex|base64|utf8] [--set option=value]... [--out dir] [--jobs N] [--json] <file-or-dir...>
+ou decrypt <engine-id> [--key <value>] [--key-format hex|base64|utf8] [--plaintext text|@file] [--cipher text|@file] [--set option=value]... [--out dir] [--jobs N] [--json] <file-or-dir...>
 ou recover <engine-id> <material-file> [--private-key text|@file] [--sample file] [--plaintext text|@file] [--set option=value]...
 ou engines [--json] | families [--status free|partial|key|none] [--search term] [--json]
 ou methods [--json] | guide [family-id] | version | help
@@ -101,7 +101,7 @@ ou methods [--json] | guide [family-id] | version | help
 | Command | Description |
 | --- | --- |
 | `scan` | Read-only scan of a directory or single file. Prints hit families, counts and advice; `--out report.md` or `--out report.json` also exports a **Markdown / JSON report** (family summary table, encrypted file list, method notes) suitable for case notes or tickets. |
-| `decrypt` | Batch-decrypt with a chosen engine. Default output is `./OpenUnlocker_Restored`; originals are never overwritten. Default parallelism equals CPU count (`--jobs 1` for serial). Example: `ou decrypt shortkey-bruteforce --set maxKeyLength=3 --out D:\Restored D:\Encrypted`. |
+| `decrypt` | Batch-decrypt with a chosen engine. Default output is `./OpenUnlocker_Restored`; originals are never overwritten. Default parallelism equals CPU count (`--jobs 1` for serial). Example: `ou decrypt shortkey-bruteforce --set maxKeyLength=3 --out D:\Restored D:\Encrypted`; for `keystream-recovery` supply the known pair with `--plaintext @original --cipher @original.ext`; without `--key-format` the engine's own `keyFormat` option is honoured (e.g. `--key secret --set keyFormat=utf8`). |
 | `recover` | Run `key-search` (find AES/RC4 keys in a memory dump), `rsa-unwrap` (unwrap a session key with a private key) or `pem-extract` (extract a PEM key). `--private-key @private.pem` reads the key directly from a file. |
 | `engines` / `families` / `methods` / `guide` | Inspect engines and all their options (`--json` for scripting), search the library, browse methods, or print the general / per-family recovery guide. |
 | `version` | Print CLI and core library versions. |
@@ -261,7 +261,7 @@ OpenUnlocker/
 │  │  ├─ ViewModels/            Scan / Decrypt / Database view models
 │  │  └─ Services/PickerService File/folder pickers
 │  └─ OpenUnlocker.Cli/         CLI `ou` (net8.0, single-file ou.exe)
-└─ tests/OpenUnlocker.Core.Tests/  90 xUnit tests
+└─ tests/OpenUnlocker.Core.Tests/  108 xUnit tests
 ```
 
 ---
@@ -272,7 +272,7 @@ OpenUnlocker/
 dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Release
 ```
 
-All **90 tests** pass:
+All **108 tests** pass:
 
 - Signature database integrity (97 families, extension / ransom-note matching, generic-name false-positive guard, required JSON fields), newly added families and 16 method classes;
 - `aes-key` (CBC/ECB/CFB/CTR, 128/256-bit, multiple derivations, IV prefix/fixed, PKCS7/no padding), `rc4-key` (incl. the classic `Key`/`Plaintext` → `BBF316E8D940AF0AD3` vector and drop counts);

@@ -147,7 +147,7 @@
 
 | 参数 | 取值 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `mode` | `xor` / `add` / `sub` / `auto` | `xor` | 变换模式：`add` 表示密文 = 明文 + 密钥流，`sub` 表示密文 = 明文 − 密钥流；v1.0.3 新增 `auto`：三种变换都按输出文件头评分，取最优结果。 |
+| `mode` | `xor` / `add` / `sub` / `auto` | `xor` | 变换模式：`add` 表示密文 = 明文 + 密钥流，`sub` 表示密文 = 明文 − 密钥流；v1.0.3 新增 `auto`：三种变换都按输出文件头评分，取最优结果。命令行需同时提供已知明文与对应密文：`ou decrypt keystream-recovery --plaintext @原件 --cipher @原件.后缀 --out 输出目录 加密目录`。 |
 | `repeat` | `true` / `false` | `true` | 是否把恢复出的密钥流循环用于整个文件；仅在已知明文长度 ≥ 一个完整密钥周期时有意义。 |
 
 - **输入**：必须在「② 已知明文对」中提供同一文件的「已知明文样本」与「对应密文样本」，或在 ③ 的「已知明文提示」中直接填写已知明文文本。
@@ -211,7 +211,7 @@
 | `iterations` | 整数 | `1000` | PBKDF2 迭代次数。 |
 
 - **输入**：32 字节密钥（密钥材料 + 格式 hex/base64/utf8；utf8 需配合派生方式，或恰好 32 字节原文）。
-- **适用**：拿到 ChaCha20 / XChaCha20 / Salsa20 密钥后的批量还原——例如密钥泄露或内存取证得到的会话密钥、Black Basta 类 keystream 复用场景（先用 `keystream-recovery` 或从内存中得到 64 字节 keystream 等价于密钥流，再对同族其他文件套用），以及 Hive/STOP 等 Salsa20 系变种在获得主密钥后的还原。算法已用 pycryptodome 3.20.0 生成的参考向量在单元测试中逐字节校验。
+- **适用**：拿到 ChaCha20 / XChaCha20 / Salsa20 密钥后的批量还原——例如密钥泄露或内存取证得到的会话密钥、Black Basta 类 keystream 复用场景（先用 `keystream-recovery` 或从内存中得到 64 字节 keystream 等价于密钥流，再对同族其他文件套用），以及 STOP/Djvu 等 Salsa20 变种在获得主密钥后的还原。算法已用 pycryptodome 3.20.0 生成的参考向量在单元测试中逐字节校验。
 - **提示**：nonce 通常与密文一起存放（文件头/尾或附加配置文件）；若 nonce 全零则留空即可。XChaCha20-Poly1305 若带 16 字节认证标签需先剥离（本引擎只做流加密/解密本体）。
 
 ### 7. `xtea-key` — TEA / XTEA / XXTEA 密钥解密（v1.0.3 新增）
@@ -223,7 +223,7 @@
 | `rounds` | `32` / `64` | `32` | TEA/XTEA 轮数（标准 XTEA 为 32 轮，delta 0x9E3779B9 每轮累加；64 轮少量变体使用）。 |
 | `keyDerivation` | 同 AES 的 9 种 | `raw` | `raw` 把输入直接当作 16 字节原始密钥；其余方式派生出 16 字节密钥。 |
 | `endian` | `little` / `big` | `little` | 每个 32 位字按小端或大端解释（C 实现多为小端，Java/部分 .NET 实现用大端）。 |
-| `ivHex` | 16 位 Hex（8 字节） | `0000000000000000` | CBC 初始向量（仅 `mode=CBC`）。 |
+| `ivHex` | 16 个 Hex 字符（8 字节） | `0000000000000000` | CBC 初始向量（仅 `mode=CBC`）；XTEA 分组为 8 字节，与 AES 的 16 字节 IV 不同。 |
 | `padding` | `pkcs7` / `none` / `zero` | `pkcs7` | TEA/XTEA 的填充方式（XXTEA 忽略）。`pkcs7` 会校验填充，失败时提示密钥/轮数/模式/字节序/IV 可能不对；若原加密器不填充请改 `none`。 |
 | `saltHex` | Hex，可空 | 空 | PBKDF2 盐值（仅 `pbkdf2-*` 使用）。 |
 | `iterations` | 整数 | `1000` | PBKDF2 迭代次数。 |

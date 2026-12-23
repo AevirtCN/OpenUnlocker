@@ -91,9 +91,15 @@ public sealed class AesKeyEngine : IFileDecryptEngine
         }
 
         // IV 与待解密主体
+        var ivSource = Opt("ivSource", "zeros").ToLowerInvariant();
+        if (ivSource is not ("zeros" or "prefix" or "suffix" or "fixed"))
+            return EngineResult.Fail("IV 来源只能是 zeros / prefix / suffix / fixed");
+        var paddingOpt = Opt("padding", "pkcs7").ToLowerInvariant();
+        if (paddingOpt is not ("pkcs7" or "none" or "zero"))
+            return EngineResult.Fail("填充只能是 pkcs7 / none / zero");
         byte[] iv;
         byte[] body;
-        switch (Opt("ivSource", "zeros").ToLowerInvariant())
+        switch (ivSource)
         {
             case "prefix":
                 if (data.Length <= 16) return EngineResult.Fail("密文长度不足 16 字节，无法把开头当作 IV");
@@ -138,7 +144,7 @@ public sealed class AesKeyEngine : IFileDecryptEngine
         }
 
         // 去填充
-        var padding = Opt("padding", "pkcs7").ToLowerInvariant();
+        var padding = paddingOpt;
         if (padding == "pkcs7" && mode is "CBC" or "ECB")
         {
             var pad = plain.Length > 0 ? plain[^1] : 0;
