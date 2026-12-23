@@ -1,18 +1,34 @@
+<div align="center">
+
+**简体中文** ｜ [English](README.en.md)
+
+<img src="docs/assets/banner.png" alt="OpenUnlocker — 开源勒索软件解密与文件恢复工具箱" width="100%" />
+
 # OpenUnlocker
 
-[![Release](https://img.shields.io/github/v/release/AevirtCN/OpenUnlocker?label=release)](https://github.com/AevirtCN/OpenUnlocker/releases/latest)
+**开源、本地运行、只读扫描的 Windows 勒索文件解密工具箱**
+
+把「勒索软件识别 → 家族画像 → 免费解密器指引 → 内置引擎解密 / 密钥恢复 → 应急流程」放进同一个桌面工具——所有分析都在本机完成，不联网、不遥测、绝不覆盖加密原件。
+
+[![Release](https://img.shields.io/github/v/release/AevirtCN/OpenUnlocker?label=release&color=2563eb)](https://github.com/AevirtCN/OpenUnlocker/releases/latest)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Build](https://github.com/AevirtCN/OpenUnlocker/actions/workflows/build.yml/badge.svg)](https://github.com/AevirtCN/OpenUnlocker/actions/workflows/build.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)](https://github.com/AevirtCN/OpenUnlocker/releases/latest)
+[![Tests](https://img.shields.io/badge/tests-90%20passed-brightgreen)](tests/OpenUnlocker.Core.Tests)
+[![Stars](https://img.shields.io/github/stars/AevirtCN/OpenUnlocker?style=social)](https://github.com/AevirtCN/OpenUnlocker/stargazers)
+[![Gitee](https://img.shields.io/badge/Gitee-aevirtcn%2FOpenUnlocker-c71d23)](https://gitee.com/aevirtcn/OpenUnlocker)
 
-**开源、本地运行、只读扫描的 Windows 勒索文件解密工具箱（WinUI 3）。**
+[下载 v1.0.3](#下载成品免安装) ｜ [功能总览](#它能做什么) ｜ [内置引擎](#内置引擎一览) ｜ [命令行 CLI](#命令行工具ouexe) ｜ [解密方法手册](docs/DECRYPTION-METHODS.md) ｜ [应急指南](#5-应急恢复指南guidepage)
 
-OpenUnlocker 把「勒索软件识别 → 家族画像 → 免费解密器指引 → 内置引擎解密 / 密钥恢复 → 应急流程」放进同一个桌面工具里，所有分析都在本机完成，不联网、不遥测、绝不覆盖加密原件。
+| 97 个勒索家族 | 188 个扩展名特征 | 10 个内置引擎 | 16 类加密方法 | 90 项自动化测试 |
+| :---: | :---: | :---: | :---: | :---: |
+| 免费 23 · 部分 55 · 需密钥 18 · 无解 1 | 47 条文件头魔数 | 7 文件型 + 3 密钥恢复 | 10 类方案 + 6 类攻击面 | 覆盖真实加密向量 |
 
-- 开源协议：**AGPL-3.0**
-- 平台：Windows 10 1809+ / Windows 11（x64、x86、ARM64）
-- 技术栈：**WinUI 3**（Windows App SDK 1.6，.NET 8）+ 跨平台纯托管核心库 `OpenUnlocker.Core` + 命令行工具 `OpenUnlocker.Cli`
-- 仓库：GitHub <https://github.com/AevirtCN/OpenUnlocker> ｜ Gitee <https://gitee.com/aevirtcn/OpenUnlocker>
+> **如果 OpenUnlocker 对你有帮助，欢迎点一个 Star，或转发给正需要它的人。** 遇到识别不了的样本、想补充家族或引擎，欢迎提 Issue / PR。
+
+</div>
+
+> **开源协议**：AGPL-3.0 ｜ **平台**：Windows 10 1809+ / Windows 11（x64、x86、ARM64）｜ **技术栈**：WinUI 3（Windows App SDK 1.6，.NET 8）+ 纯托管核心库 `OpenUnlocker.Core` + 命令行 `OpenUnlocker.Cli` ｜ **仓库**：GitHub <https://github.com/AevirtCN/OpenUnlocker> ｜ Gitee <https://gitee.com/aevirtcn/OpenUnlocker>
 
 ---
 
@@ -357,6 +373,17 @@ dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Rele
 本次新增或修订的家族包括：DoNex / DarkRace / Muse、ESXiArgs、Hakbit、WannaRen、Lorenz、Onyx、Solidbit、Yashma / AstraLocker、WormHole、SnowSoul、.LIVE、lucker，以及 Hive、Akira、Black Basta、Babuk（含 Tortilla）、BianLian、Rhysida、Chaos、GandCrab、REvil、Shade/Troldesh、WannaCry、Conti、STOP/Djvu 等条目的状态、工具、链接与适用边界说明。
 
 v1.0.3 补充（依据 No More Ransom、Avast、Emsisoft 官方目录核对）：AtomSilo / LockFile（Avast 免费解密器，`.atomsilo` / `.lockfile`）、BTCWare（Avast 免费解密器，`.btcware` / `.cryptobyte` / `.cryptowin` / `.theva` / `.onyon`）、Paradise（Emsisoft 免费解密器，Salsa20 + RSA-1024，`.paradise` / `.2k19sys` / `.p3rf0rm4` / `.exploit` / `.immortal` / `.sambo` / `.FC` 等）、8base（Phobos 系载荷，`.8base`，No More Ransom 已列出 Phobos / 8base 解密器，部分可解），并更新 Phobos 条目的工具与链接。
+
+---
+
+## Star 与参与
+
+如果这个项目曾帮你恢复过文件，或者在关键时刻给了你多一个选择，欢迎：
+
+- 点一个 **Star**（GitHub / Gitee 页面均可），让更多正在被勒索的人能搜到它；
+- 把项目分享给可能需要的人、安全社区或技术群；
+- 提 Issue / PR：补充新的勒索家族特征（`src/OpenUnlocker.Core/Data/ransomware-db.json`）、新增解密引擎，或改进文档与翻译；
+- 在 Issue 中反馈你遇到的、OpenUnlocker 尚未覆盖的样本（请勿上传真实受害者隐私数据）。
 
 ---
 
