@@ -18,11 +18,11 @@ One desktop app that walks you through the whole incident: **identify the ransom
 [![Stars](https://img.shields.io/github/stars/AevirtCN/OpenUnlocker?style=social)](https://github.com/AevirtCN/OpenUnlocker/stargazers)
 [![Gitee](https://img.shields.io/badge/Gitee-aevirtcn%2FOpenUnlocker-c71d23)](https://gitee.com/aevirtcn/OpenUnlocker)
 
-[Download v1.0.4](#download-prebuilt-binaries) ｜ [What it does](#what-it-does) ｜ [Built-in engines](#built-in-engines) ｜ [CLI](#command-line-tool-ouexe) ｜ [Screenshots](#screenshots--ui) ｜ [Chinese README](README.md)
+[Download v1.0.5](#download-prebuilt-binaries) ｜ [What it does](#what-it-does) ｜ [Built-in engines](#built-in-engines) ｜ [CLI](#command-line-tool-ouexe) ｜ [Screenshots](#screenshots--ui) ｜ [Chinese README](README.md)
 
-| 97 ransomware families | 188 extension signatures | 10 built-in engines | 16 encryption methods | 108 automated tests |
+| 225 ransomware families | 204 extension signatures | 10 built-in engines | 17 encryption methods | 108 automated tests |
 | :---: | :---: | :---: | :---: | :---: |
-| 23 free · 55 partial · 18 key · 1 none | 47 magic signatures | 7 file + 3 key recovery | 10 schemes + 6 attack surfaces | real crypto vectors covered |
+| 143 free · 55 partial · 26 key · 1 none | 47 magic signatures | 7 file + 3 key recovery | 10 schemes + 7 attack surfaces | real crypto vectors covered |
 
 > **If OpenUnlocker helps you, please give it a Star or share it with someone who needs it.** Found an uncovered family or weakness? Issues and PRs are welcome.
 
@@ -38,8 +38,8 @@ Don't want to build it yourself? Grab a release package — **unzip and double-c
 
 | Channel | Links |
 | --- | --- |
-| **GitHub Releases (recommended)** | [`OpenUnlocker-v1.0.4-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.4/OpenUnlocker-v1.0.4-win-x64.zip) (GUI)<br>[`OpenUnlocker-v1.0.4-cli-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.4/OpenUnlocker-v1.0.4-cli-win-x64.zip) (CLI, single-file `ou.exe`) |
-| **Gitee Releases (mirror, faster in mainland China)** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.4> |
+| **GitHub Releases (recommended)** | [`OpenUnlocker-v1.0.5-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.5/OpenUnlocker-v1.0.5-win-x64.zip) (GUI)<br>[`OpenUnlocker-v1.0.5-cli-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.5/OpenUnlocker-v1.0.5-cli-win-x64.zip) (CLI, single-file `ou.exe`) |
+| **Gitee Releases (mirror, faster in mainland China)** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.5> |
 
 > - Requirements: Windows 10 1809 (build 17763) or later / Windows 11, x64.
 > - Windows SmartScreen may warn about an "unknown publisher" on first launch (no code-signing certificate). Click **More info → Run anyway**; the full source is in this repository, and you can also build it yourself.
@@ -54,7 +54,7 @@ Don't want to build it yourself? Grab a release package — **unzip and double-c
 | **Scan & Identify** | Pick a drive or folder for a **read-only** walk. Matches ransomware extensions and ransom-note names / content markers against the built-in database, then reports hit families, encrypted file counts, algorithm, decryptability status, recommended tools and next steps. |
 | **Decrypt & Key Recovery** | **7 file decryption engines + 3 key-recovery engines**. Parameters are generated dynamically per engine. Output is always written to a separate directory with the original ransomware extension restored. Batch decryption runs in parallel on multi-core machines. |
 | **Ransomware Library** | Browse, search and filter all catalogued families by decryptability. View aliases, extensions, ransom-note fingerprints, encryption algorithm, status, recommended tools and references. |
-| **Methods & Engines** | 16 method classes (10 encryption schemes + 6 attack-surface methods) with key hierarchy, known weaknesses, representative families and matching engines; also lists every parameter of all 10 built-in engines. |
+| **Methods & Engines** | 17 method classes (10 encryption schemes + 7 attack-surface methods) with key hierarchy, known weaknesses, representative families and matching engines; also lists every parameter of all 10 built-in engines. |
 | **Recovery Guide** | An 8-step standard procedure (isolate, preserve evidence, identify, try free options, check backups…) plus curated external resources. |
 | **Command-line `ou.exe`** | Same core library, scriptable: `scan` (Markdown / JSON reports), `decrypt`, `recover`, `engines`, `families`, `methods`, `guide`, `version`. |
 
@@ -63,8 +63,8 @@ Don't want to build it yourself? Grab a release package — **unzip and double-c
 There is no such thing as a complete list of ransomware encryption methods — new families and variants appear every year. More importantly, **modern ransomware (AES + RSA / ChaCha20 + Curve25519) has no cryptographic shortcut**: without the key, no tool can "crack" it. OpenUnlocker is therefore built around four honest pillars:
 
 1. **Actionable built-in engines** for every scenario where a known weakness or key material exists: 1–3 byte XOR/ADD/SUB brute force, known-plaintext keystream recovery, known-key decryption (XOR, AES, RC4, ChaCha20/XChaCha20/Salsa20, TEA/XTEA/XXTEA), memory-dump key search, RSA private-key unwrapping with automatic padding, PEM private-key extraction.
-2. **Extensible signature database** collecting public families, extensions, ransom-note markers, algorithms, decryptability and free-tool links in one JSON file (currently **97 families / 188 unique extension signatures / 16 method classes**), honestly labelled `free / partial / key / none` instead of pretending everything is solvable.
-3. **Pointers to vendor free decryptors** for families that need a dedicated tool (STOP/Djvu, TeslaCrypt, GandCrab, WannaCry, LockBit, …), linking to No More Ransom, Emsisoft, Avast, Kaspersky No Ransom, KISA, CISA and ID Ransomware, backed by a curated index of 144 public resources in [docs/RESOURCES.md](docs/RESOURCES.md).
+2. **Extensible signature database** collecting public families, extensions, ransom-note markers, algorithms, decryptability and free-tool links in one JSON file (currently **225 families / 204 unique extension signatures / 17 method classes**), honestly labelled `free / partial / key / none` instead of pretending everything is solvable.
+3. **Pointers to vendor free decryptors** for families that need a dedicated tool (STOP/Djvu, TeslaCrypt, GandCrab, WannaCry, LockBit, …), linking to No More Ransom, Emsisoft, Avast, Kaspersky No Ransom, KISA, CISA and ID Ransomware, backed by a curated index of 174 public resources in [docs/RESOURCES.md](docs/RESOURCES.md).
 4. **Open contribution path**: add a family by editing `ransomware-db.json`; add a decryption algorithm by implementing `IFileDecryptEngine` and registering it in `EngineCatalog` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ---
@@ -174,7 +174,7 @@ Five cards: ① file decryption engine & parameters → ② known-plaintext pair
 
 ### 4. Methods & Engines (MethodsPage)
 
-- Top: 16 method classes — the first 10 are encryption schemes (AES+RSA, Salsa20+RSA, ChaCha20+Curve25519, nonce reuse, RC4, short-key XOR, password KDF, AES-ECB, MBR-level encryption, …) and the last 6 are grouped by the weakness needed to decrypt (key disclosure, predictable PRNG seed, partial encryption reconstruction, runtime key escrow, memory forensics, keyless data recovery);
+- Top: 17 method classes — the first 10 are encryption schemes (AES+RSA, Salsa20+RSA, ChaCha20+Curve25519, nonce reuse, RC4, short-key XOR, password KDF, AES-ECB, MBR-level encryption, …) and the last 7 are grouped by the weakness needed to decrypt (key disclosure, predictable PRNG seed, partial encryption reconstruction, runtime key escrow, memory forensics, keyless data recovery, runtime randomness recording);
 - Bottom: 7 file engines + 3 key-recovery engines with category, key requirement, description and all option defaults.
 
 ### 5. Recovery Guide (GuidePage)
@@ -217,16 +217,16 @@ Version (read dynamically from the assembly), AGPL-3.0 notice, GitHub / Gitee li
 
 | Metric | Value |
 | --- | --- |
-| Families | 97 |
-| Unique extension signatures | 188 |
-| Method classes | 16 (10 encryption schemes + 6 attack-surface methods) |
-| Status: free (`free`) | 23 |
+| Families | 225 |
+| Unique extension signatures | 204 |
+| Method classes | 17 (10 encryption schemes + 7 attack-surface methods) |
+| Status: free (`free`) | 143 |
 | Status: partial (`partial`) | 55 |
-| Status: key required (`key`) | 18 |
+| Status: key required (`key`) | 26 |
 | Status: no solution (`none`) | 1 |
 | Built-in engines | 10 (7 file + 3 key recovery) |
-| Database last updated | 2026-12-21 |
-| Reference index | 144 items ([docs/RESOURCES.md](docs/RESOURCES.md)) |
+| Database last updated | 2026-12-23 |
+| Reference index | 174 items ([docs/RESOURCES.md](docs/RESOURCES.md)) |
 
 The database is a single embedded JSON file (`src/OpenUnlocker.Core/Data/ransomware-db.json`). Status meanings:
 
@@ -246,9 +246,9 @@ OpenUnlocker/
 ├─ README.md / README.en.md     简体中文 / English
 ├─ CHANGELOG.md / CONTRIBUTING.md / SECURITY.md
 ├─ docs/
-│  ├─ DECRYPTION-METHODS.md     16 methods + full engine parameter reference (Chinese)
+│  ├─ DECRYPTION-METHODS.md     17 methods + full engine parameter reference (Chinese)
 │  ├─ ARCHITECTURE.md           Architecture notes (Chinese)
-│  ├─ RESOURCES.md              144 curated references
+│  ├─ RESOURCES.md              174 curated references
 │  ├─ assets/                   Banner and real-app screenshots
 │  └─ references/               Source docx and CSV
 ├─ .github/workflows/build.yml  Windows CI: tests + WinUI 3 build + CLI publish
@@ -274,7 +274,7 @@ dotnet test tests\OpenUnlocker.Core.Tests\OpenUnlocker.Core.Tests.csproj -c Rele
 
 All **108 tests** pass:
 
-- Signature database integrity (97 families, extension / ransom-note matching, generic-name false-positive guard, required JSON fields), newly added families and 16 method classes;
+- Signature database integrity (225 families, extension / ransom-note matching, generic-name false-positive guard, required JSON fields), newly added families and 17 method classes;
 - `aes-key` (CBC/ECB/CFB/CTR, 128/256-bit, multiple derivations, IV prefix/fixed, PKCS7/no padding), `rc4-key` (incl. the classic `Key`/`Plaintext` → `BBF316E8D940AF0AD3` vector and drop counts);
 - `shortkey-bruteforce` (auto, 1-byte XOR, 3-byte XOR / SUB, text scoring, legacy ID alias), `xor-keyed`, `keystream-recovery`;
 - `stream-cipher-key` (ChaCha20 / XChaCha20 / Salsa20 reference vectors, counters, key derivation) and `xtea-key` (XTEA / TEA / CBC big-endian 64 rounds / XXTEA, derivation);
@@ -286,7 +286,7 @@ All **108 tests** pass:
 
 ## Documentation & references
 
-- [docs/RESOURCES.md](docs/RESOURCES.md) — searchable index of 144 public references (official catalogues, vendor analyses, law-enforcement actions, government guidance, academic papers, Chinese write-ups, 37 open-source implementations);
+- [docs/RESOURCES.md](docs/RESOURCES.md) — searchable index of 174 public references (official catalogues, vendor analyses, law-enforcement actions, government guidance, academic papers, Chinese write-ups, 42 open-source implementations);
 - `docs/references/` — the source compilation docx and CSV;
 - [docs/DECRYPTION-METHODS.md](docs/DECRYPTION-METHODS.md) — Chinese manual mirroring the "Methods & Engines" page, with every engine parameter explained;
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how Core, App and Cli fit together;

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updated": "2026-12-23",
-  "attribution": "特征库由 OpenUnlocker 社区维护，数据综合公开的勒索软件分析报告、No More Ransom / Emsisoft / Avast / Kaspersky / KISA / CISA 等官方目录与解密器支持列表，以及《勒索软件解密方法整理》（2026-12，144 项资料汇编）整理；解密能力以各厂商页面实时说明为准。",
+  "attribution": "特征库由 OpenUnlocker 社区维护，数据综合公开的勒索软件分析报告、No More Ransom / Emsisoft / Avast / Kaspersky / KISA / CISA 等官方目录与解密器支持列表，以及《勒索软件解密方法整理》（2026-12，174 项资料汇编）整理；解密能力以各厂商页面实时说明为准。",
   "methods": [
     {
       "id": "aes-rsa",
@@ -105,18 +105,18 @@
     {
       "id": "prng-time-seed",
       "name": "伪随机数种子可预测（时间种子枚举 / PRNG 钩子）",
-      "scheme": "密钥由可预测的计时器值或弱 PRNG 派生：如 Akira Linux 版以纳秒级高精度计时器作 Yarrow PRNG 种子（1500 轮 SHA-256 + RSA-4096）；lucker 以文件修改时间戳为种子；Phobos 的 PBKDF2 与时间信息存在弱点。",
-      "attack": "借助受害者日志中的加密起止时间与文件修改时间把种子范围缩小到可枚举区间，再用 GPU（CUDA）枚举时间戳并用已知文件头（如 %PDF）验证候选密钥；或在加密发生时钩住 PRNG 保存随机值（Virus Bulletin 2025 PRNG 钩子思路：保存 88 字节随机值即可重建 ECDH 与 ChaCha 密钥）。",
-      "families": "Akira（Linux 版，2025-03 被攻破后数日修补）、lucker、Phobos（CUDA 概念验证）",
-      "engine": "external（akira-bruteforce / phobos-cuda-decryptor-poc）；拿到密钥后用 aes-key",
-      "notes": "公开缺陷通常在数天到数周内被修补，需把适用版本与时间窗口视为方法的一部分；枚举成本（时间与云 GPU 费用）需在工具中如实说明。"
+      "scheme": "密钥由可预测的计时器值或弱 PRNG 派生：如 Akira Linux 版以纳秒级高精度计时器作 Yarrow PRNG 种子（1500 轮 SHA-256 + RSA-4096），2026 年新款 Akira Windows 加密器改以机器 uptime 计数器为 Yarrow-256 种子；Rhysida Windows/ESXi 用 srand(time(NULL)) 秒级种子；lucker 以文件修改时间戳为种子；Phobos 的 PBKDF2 与时间信息存在弱点。",
+      "attack": "借助受害者日志中的加密起止时间与文件修改时间把种子范围缩小到可枚举区间，再用 GPU（CUDA）枚举时间戳并用已知文件头（如 %PDF）验证候选密钥；Rhysida ESXi 变体以密文尾部 0x40C trailer 回放校验定位“那一秒”；或在加密发生时钩住 PRNG 保存随机值（Virus Bulletin 2025 PRNG 钩子思路；KDDI Memento 在 Linux 上记录随机数请求）。",
+      "families": "Akira（Linux 版 2025-03 被攻破后数日修补；Windows 新版 uptime 种子 2026-10 公开）、Rhysida（Windows 2024-02；ESXi 2026-11 INSITO）、lucker、Phobos（CUDA 概念验证）",
+      "engine": "external（akira-bruteforce / phobos-cuda-decryptor-poc / ionsec INSITO）；拿到密钥后用 aes-key",
+      "notes": "公开缺陷通常在数天到数周内被修补，需把适用版本与时间窗口视为方法的一部分；枚举成本（时间与云 GPU 费用）需在工具中如实说明。Rhysida ESXi 的 INSITO 实测 4/4 字节级恢复（seed 示例 1793983242 / 1793982603）；Memento 属事前记录路线，见第 17 类。"
     },
     {
       "id": "partial-encryption",
       "name": "间歇加密 / 部分加密的文件重建（无密钥恢复）",
       "scheme": "为提速只加密文件头尾或间隔分布的若干块，中间保留明文；或只加密配置文件（ESXiArgs）。典型：BlackCat/ALPHV、Play、Qilin、BianLian、DarkBit、ESXiArgs、DoNex（>1 MB）、Lorenz。",
       "attack": "无需密钥：对 PDF 流对象删除附加过滤器、识别并拼接文本片段、逆转 hex 与 CMAP 混淆；对 ZIP 结构的 Office 文档（docx/xlsx/pptx）重建可解析结构 —— CyberArk White Phoenix 的开源实现。部分家族因实现 bug 还会永久损坏末尾数据（Lorenz 48 字节整数倍文件丢 48 字节）。",
-      "families": "BlackCat/ALPHV、Play、Qilin/Agenda、BianLian、DarkBit、ESXiArgs、DoNex、Lorenz、Onyx（>2 MB 被覆盖为随机数据）",
+      "families": "BlackCat/ALPHV、Play、Qilin/Agenda、BianLian、DarkBit、ESXiArgs、DoNex、Lorenz、Onyx（>2 MB 被覆盖为随机数据）、JASS（仅前 20,000 字节被 XOR）",
       "engine": "external（CyberArk White Phoenix）；ESXiArgs 用 CISA ESXiArgs-Recover 重建配置",
       "notes": "恢复结果是“部分恢复”而非解密，应单独报告并标注缺失范围；CryptoDrop 等行为检测若及时阻断，只覆盖少量文件，更利于此类恢复。"
     },
@@ -127,7 +127,7 @@
       "attack": "感染后用户用离线保存的私钥打开密钥库，按勒索软件写入的元数据偏移逐段解密，并以 libmagic 识别结果验证。CryptoDrop 实验中位损失仅约 10 个文件。被及时阻断的加密其明文或密钥更可能仍在内存与临时目录中，可作为内存取证的前置条件。",
       "families": "PayBreak 评测 20 个家族中 12 个可全部恢复（含 CryptoLocker、Locky、SamSam）；CryptoDrop / CryptoLock 为防护方案",
       "engine": "external（paybreak、CryptoDrop 论文原型）",
-      "notes": "严格说不是事后解密器，但对端点安全产品增加“解密保险”有直接价值；OpenUnlocker 不内置驱动级钩子，仅在指南中作为事前防护建议。"
+      "notes": "严格说不是事后解密器，但对端点安全产品增加“解密保险”有直接价值；OpenUnlocker 不内置驱动级钩子，仅在指南中作为事前防护建议。 与之互补的“运行时随机数记录”路线（Linux，KDDI Memento）见第 17 类。"
     },
     {
       "id": "memory-forensics",
@@ -146,6 +146,15 @@
       "families": "WannaCry（备份/卷影副本）、ESXiArgs（配置重建）、部分字节加密或先复制后删除的样本",
       "engine": "external（CISA ESXiArgs-Recover、反删除/数据恢复工具）；备份优先",
       "notes": "这类结果通常不完整，工具应把“解密成功”与“部分恢复”分开报告并说明原因；OpenUnlocker 的扫描与指南用于识别家族并提示优先走备份路线。"
+    },
+    {
+      "id": "runtime-randomness-record",
+      "name": "运行时随机数记录与离线重建（PRNG 溯源）",
+      "scheme": "勒索软件在生成文件密钥/会话密钥前向操作系统或 CPU 索取随机数（getrandom、/dev/urandom、RDRAND、rdtsc 计时等）。若在加密发生前就已部署监控并记录这些随机数请求（原始字节、调用点、时间），事后即可离线重放同一 PRNG 路径得到候选密钥，无需与攻击者交互。",
+      "attack": "以 KDDI 研究所 Memento（2026-10 开源，GPL-2.0-only）为代表：记录阶段监控并捕获 CPU 指令型（prefetch / rdtsc 类）、系统调用型（getrandom 等）、vDSO 型三类随机源，写入日志；恢复阶段按日志重生成候选密钥，按文件类型与熵自动判定并批量恢复。属“事前埋点、事后解密”，与运行时密钥托管（第 14 类）互补：不截获密钥本体的 API 钩子，而是复现随机数流。",
+      "families": "Qilin、Babuk、DragonForce、Prince（2026 模拟验证）；理论上覆盖走同一随机数路径的 Linux 勒索家族",
+      "engine": "external（KDDI Memento）；OpenUnlocker 不内置该钩子",
+      "notes": "必须先于感染部署才有意义。模拟验证：Qilin 100 文件 0.36 h、500 文件 45 h 且 100% 恢复；Babuk 需先从进程内存转储提取公钥（准确率 >99.9%），100 文件 11 h、500 文件 54 h。仅在 Linux（Ubuntu 24.04 / x86-64）验证，相关论文将在 CSS2026 发表。"
     }
   ],
   "families": [
@@ -512,9 +521,9 @@
       "algorithm": "AES + ChaCha20 + RSA-2048/4096，间歇加密（部分变体）",
       "status": "partial",
       "engine": "external",
-      "tool": "无通用解密器；2024 年“Operation Cronos”查获服务器后有执法工具面向特定受害者",
+      "tool": "日本警察厅 LockBit 3.0 解密器（No More Ransom 分发）；2024 年 Operation Cronos 执法工具面向特定受害者",
       "url": "https://www.nomoreransom.org/en/decryption-tools.html",
-      "notes": "2022 年 LockBit 3.0 构建器泄露；2024 年执法查获密钥仅通过执法机构向特定受害者提供。"
+      "notes": "2022 年 LockBit 3.0 构建器泄露；No More Ransom 目录已收录由日本警察厅制作的 LockBit 3.0 解密器（适用变体有限）。2024 年“Operation Cronos”查获的密钥仅通过执法机构向特定受害者提供。"
     },
     {
       "id": "blackcat-alphv",
@@ -714,9 +723,9 @@
       "algorithm": "AES-256 + RSA-2048（源自 Dharma 源码）",
       "status": "partial",
       "engine": "external",
-      "tool": "No More Ransom — Phobos / 8base 解密器",
-      "url": "https://www.nomoreransom.org/zh/index.html",
-      "notes": "变体极多（通过邮件传播，扩展名与联系人随机）；偶有密钥泄露变体可解。 No More Ransom 目录后续已上线 Phobos / 8base 专用解密器，按变体区分适用性。"
+      "tool": "日本警察厅 Phobos / 8base 解密器（PhDec，2025-07-18；No More Ransom 同步）",
+      "url": "https://www.npa.go.jp/bureau/cyber/countermeasures/ransom/phobos.html",
+      "notes": "变体极多（通过邮件传播，扩展名与联系人随机）。日本警察厅 2025-07-18 发布免费解密器（PhDec）并同步上线 No More Ransom（标注 Tool made by Japanese Police），同时覆盖关联的 8base；浏览器可能误报为恶意程序，应从官方渠道获取。不同批次样本差异大，并非全部适用，先用 ID Ransomware / No More Ransom 确认；解密前备份样本与勒索信。CERT Polska 另有基于 PBKDF2 与时间弱点的 CUDA 概念验证。"
     },
     {
       "id": "ctb-locker",
@@ -1203,7 +1212,7 @@
       "engine": "external",
       "tool": "Avast Akira 解密器（仅旧变体）/ No More Ransom",
       "url": "https://www.avast.com/ransomware-decryption-tools",
-      "notes": "Windows 早期版本（文件间复用同一 ChaCha20 密钥流）由 Avast 于 2023-06-29 发布解密器，随后约三天内被修补；Linux 版曾用纳秒级计时器种子生成 Yarrow PRNG 密钥（1500 轮 SHA-256 + RSA-4096），2025-03 被 GPU 枚举时间戳攻破（akira-bruteforce），不到一周再次修补。2024 后新变体无解。"
+      "notes": "Windows 早期版本（文件间复用同一 ChaCha20 密钥流）由 Avast 于 2023-06-29 发布解密器，随后约三天内被修补；Linux 版曾用纳秒级计时器种子生成 Yarrow PRNG 密钥（1500 轮 SHA-256 + RSA-4096），2025-03 被 GPU 枚举时间戳攻破（akira-bruteforce），不到一周再次修补。2024 后新变体无解。 2026-10 shaddy43 分析指出新款 Akira 品牌 Windows 加密器以机器 uptime 计数器（十进制字符串）作为每文件 Yarrow-256 种子，盲测 4/4 真实文件字节级恢复（单文件约 30 分钟）；该缺陷仅影响特定版本，重启或时间窗口过大时失效。"
     },
     {
       "id": "blackbasta",
@@ -1253,9 +1262,9 @@
       "algorithm": "ChaCha20 + RSA-4096，间歇加密，Rust 编写",
       "status": "partial",
       "engine": "external",
-      "tool": "Avast Rhysida 解密器（2023-08，No More Ransom 分发）",
-      "url": "https://www.avast.com/ransomware-decryption-tools",
-      "notes": "勒索信为 CriticalBreachDetected.pdf；Avast（Gen Digital）2023-08 发布针对其加密实现缺陷与受影响变种的解密工具，使用方法以厂商博客与官方目录说明为准。"
+      "tool": "KISA / 国民大学 Windows 解密器（2024-02，No More Ransom 分发）；IONSEC INSITO（2026-11，ESXi 专用）",
+      "url": "https://www.ionsec.io/resources/insito-rhysida-esxi-recovery/",
+      "notes": "勒索信为 CriticalBreachDetected.pdf / ReadMe.txt。Windows 加密器由国民大学与 KISA 破解（arXiv:2402.06440，2024-02）并发布免费解密器，Gen/Avast 于 2024-02-13 跟进整合：缺陷在于 CSPRNG 以 32 位秒级时间戳为种子，可枚举重建密钥，且为间歇加密、多线程；仅覆盖 Windows 加密器，不覆盖 ESXi 与 PowerShell 变种。ESXi 变种（srand(time(NULL)) + glibc rand()，ChaCha20 生成 + AES-256-CTR，尾部 0x40C trailer）由 IONSEC 的 INSITO 于 2026-11-07 补上（MIT，单文件静态二进制，可在 ESXi BusyBox 运行，实测 4/4 字节级恢复；限公开 ESXi 版本，>1 MiB 文件未验证）。"
     },
     {
       "id": "qilin",
@@ -1283,7 +1292,7 @@
       "engine": "external",
       "tool": "无通用解密器",
       "url": "https://www.nomoreransom.org/en/decryption-tools.html",
-      "notes": "2024 年出现针对 VMware ESXi 的 Linux 变体；无公开解密方案。"
+      "notes": "2024 年出现针对 VMware ESXi 的 Linux 变体；Check Point Q3 2026 以 366 家（13%）居首（Q3 总数 2830 家创纪录，支付率 <25%）。截至 2026-12 无公开免费解密器。KDDI 研究所 Memento（2026-10 开源）仅在感染前部署记录阶段时可恢复：模拟验证 100 文件 0.36 h、500 文件 45 h，100% 恢复；ESXi 攻击面与双重勒索流程见 Acronis 分析。"
     },
     {
       "id": "ransomhub",
@@ -2756,9 +2765,2250 @@
       "algorithm": "沿用 Phobos 载荷：AES-256 加密文件、RSA 封装每文件密钥，并追加原文件尾部数据",
       "status": "partial",
       "engine": "external",
-      "tool": "No More Ransom — Phobos / 8base 解密器",
-      "url": "https://www.nomoreransom.org/zh/index.html",
-      "notes": "No More Ransom 目录已列出 Phobos / 8base 解密器；8base 是 2022–2025 活跃的 RaaS 团伙（2025 年遭执法打击并出现数据泄露），不同批次样本差异大，并非全部适用。建议先用 ID Ransomware / No More Ransom 上传样本确认，再尝试本工具 key-search / shortkey-bruteforce 引擎。"
+      "tool": "No More Ransom — Phobos / 8base 解密器（日本警察厅 PhDec，2025-07-18）",
+      "url": "https://www.npa.go.jp/bureau/cyber/countermeasures/ransom/phobos.html",
+      "notes": "日本警察厅 2025-07-18 发布的 PhDec 解密器同时覆盖 Phobos 与 8base 并上线 No More Ransom；8base 是 2022–2025 活跃的 RaaS 团伙（2025 年遭执法打击并出现数据泄露），不同批次样本差异大，并非全部适用。建议先用 ID Ransomware / No More Ransom 上传样本确认，再尝试本工具 key-search / shortkey-bruteforce 引擎。"
+    },
+    {
+      "id": "777",
+      "name": "777",
+      "aliases": [
+        "777"
+      ],
+      "firstSeen": "",
+      "extensions": [
+        ".777"
+      ],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Trend Micro Ransomware Decryptor",
+      "url": "https://powerbox-na-file.trend.org/SFDC/DownloadFile_iv.php?jsonInfo=%7b%22Query%22%3a%22jn1XVHnvtwlVGuZ9XTrPudWOVgKHfE1fVf4mh9XXETPsT4jEX1DzaXiIio6niXlTxEHkXvbf%2fag68Dmuv%2fz0adD%2f3a4rmG1FhFP7q1cJhqLLyvO8VuBr65fUerKjrrzMQWzRT86MuUneIx7%2b%2bi8LufENTYCTK1vakiJw0ij34qulyJRwqAHlBbxuMm5Zy%2b5BmueD%2bfAyd%2bJceSs3oSW6q3VL9gl11LWas2jPQvUCZM9D9UDepgprqnQtF%2fU7D7%2bon%2b3OSp8OdBwED8qp9RgXb53hqzal2kXNlyntYczTaOo%3d%22%2c%22iv%22%3a%22db0d918f007fe97830d4cbc2e44b4cd2%22%7d",
+      "notes": "No More Ransom 解密工具目录收录（Trend Micro）：Trend Micro Ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/TrendMicro_how-to_guide.pdf"
+    },
+    {
+      "id": "agent-iih",
+      "name": "Agent.iih",
+      "aliases": [
+        "Agent.iih"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "alpha",
+      "name": "Alpha",
+      "aliases": [
+        "Alpha"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Alphadecrypter Decryptor",
+      "url": "https://www.bleepingcomputer.com/download/alphadecrypter/dl/329/",
+      "notes": "No More Ransom 解密工具目录收录（Bleeping Computer）：Alphadecrypter Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.bleepingcomputer.com/download/alphadecrypter/dl/329/"
+    },
+    {
+      "id": "annabelle",
+      "name": "Annabelle",
+      "aliases": [
+        "Annabelle"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "BDAnnabelleDecryptTool Decryptor；StupidDecryptor Decryptor",
+      "url": "https://download.bitdefender.com/am/malware_removal/BDAnnabelleDecryptTool.exe",
+      "notes": "No More Ransom 解密工具目录收录（Bitdefender、Bleeping Computer）：BDAnnabelleDecryptTool Decryptor、StupidDecryptor Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/Annabelle%20RANSOMWARE%20DECRYPTION%20TOOL.pdf"
+    },
+    {
+      "id": "aura",
+      "name": "Aura",
+      "aliases": [
+        "Aura"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "aurora",
+      "name": "Aurora",
+      "aliases": [
+        "Aurora"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Aurora Decryptor",
+      "url": "https://www.bleepingcomputer.com/download/auroradecrypter/dl/379/",
+      "notes": "No More Ransom 解密工具目录收录（Bleeping Computer、Emsisoft）：Aurora Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.bleepingcomputer.com/news/security/how-to-decrypt-the-aurora-ransomware-with-auroradecrypter/"
+    },
+    {
+      "id": "autoit",
+      "name": "AutoIt",
+      "aliases": [
+        "AutoIt"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor；Rannoh Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor、Rannoh Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "autolocky",
+      "name": "AutoLocky",
+      "aliases": [
+        "AutoLocky"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Trend Micro Ransomware Decryptor",
+      "url": "https://powerbox-na-file.trend.org/SFDC/DownloadFile_iv.php?jsonInfo=%7b%22Query%22%3a%22jn1XVHnvtwlVGuZ9XTrPudWOVgKHfE1fVf4mh9XXETPsT4jEX1DzaXiIio6niXlTxEHkXvbf%2fag68Dmuv%2fz0adD%2f3a4rmG1FhFP7q1cJhqLLyvO8VuBr65fUerKjrrzMQWzRT86MuUneIx7%2b%2bi8LufENTYCTK1vakiJw0ij34qulyJRwqAHlBbxuMm5Zy%2b5BmueD%2bfAyd%2bJceSs3oSW6q3VL9gl11LWas2jPQvUCZM9D9UDepgprqnQtF%2fU7D7%2bon%2b3OSp8OdBwED8qp9RgXb53hqzal2kXNlyntYczTaOo%3d%22%2c%22iv%22%3a%22db0d918f007fe97830d4cbc2e44b4cd2%22%7d",
+      "notes": "No More Ransom 解密工具目录收录（Trend Micro）：Trend Micro Ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/TrendMicro_how-to_guide.pdf"
+    },
+    {
+      "id": "avest",
+      "name": "Avest",
+      "aliases": [
+        "Avest"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Avest Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/avest",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Avest Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_avest.pdf"
+    },
+    {
+      "id": "badblock",
+      "name": "BadBlock",
+      "aliases": [
+        "BadBlock"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Trend Micro Ransomware Decryptor",
+      "url": "https://powerbox-na-file.trend.org/SFDC/DownloadFile_iv.php?jsonInfo=%7b%22Query%22%3a%22jn1XVHnvtwlVGuZ9XTrPudWOVgKHfE1fVf4mh9XXETPsT4jEX1DzaXiIio6niXlTxEHkXvbf%2fag68Dmuv%2fz0adD%2f3a4rmG1FhFP7q1cJhqLLyvO8VuBr65fUerKjrrzMQWzRT86MuUneIx7%2b%2bi8LufENTYCTK1vakiJw0ij34qulyJRwqAHlBbxuMm5Zy%2b5BmueD%2bfAyd%2bJceSs3oSW6q3VL9gl11LWas2jPQvUCZM9D9UDepgprqnQtF%2fU7D7%2bon%2b3OSp8OdBwED8qp9RgXb53hqzal2kXNlyntYczTaOo%3d%22%2c%22iv%22%3a%22db0d918f007fe97830d4cbc2e44b4cd2%22%7d",
+      "notes": "No More Ransom 解密工具目录收录（Trend Micro）：Trend Micro Ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/TrendMicro_how-to_guide.pdf"
+    },
+    {
+      "id": "barrax",
+      "name": "BarRax",
+      "aliases": [
+        "BarRax"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "BarRax Decryptor",
+      "url": "https://blog.checkpoint.com/wp-content/uploads/2017/03/BarRaxDecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Check Point）：BarRax Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/barrax.pdf"
+    },
+    {
+      "id": "bart",
+      "name": "Bart",
+      "aliases": [
+        "Bart"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Bart Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_bart.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast、Bitdefender）：Bart Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/Avast_how-to-guide.pdf"
+    },
+    {
+      "id": "bigbobross",
+      "name": "BigBobRoss",
+      "aliases": [
+        "BigBobRoss"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Bigbobross fix Decryptor；BigBobRoss Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_bigbobross.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast、Emsisoft）：Bigbobross fix Decryptor、BigBobRoss Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/Avast_how-to-guide.pdf"
+    },
+    {
+      "id": "bitcryptor",
+      "name": "Bitcryptor",
+      "aliases": [
+        "Bitcryptor"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Coinvault Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/CoinVaultDecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Coinvault Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/CoinVault-decrypt-howto.pdf"
+    },
+    {
+      "id": "checkmail7",
+      "name": "CheckMail7",
+      "aliases": [
+        "CheckMail7"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Checkmail7 Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/checkmail7",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Checkmail7 Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_checkmail7.pdf"
+    },
+    {
+      "id": "chernolocker",
+      "name": "Chernolocker",
+      "aliases": [
+        "Chernolocker"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Chernolocker Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/chernolocker",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Chernolocker Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_chernolocker.pdf"
+    },
+    {
+      "id": "chimera",
+      "name": "Chimera",
+      "aliases": [
+        "Chimera"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor；Trend Micro Ransomware Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab、Trend Micro）：Rakhni Decryptor、Trend Micro Ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "coinvault",
+      "name": "Coinvault",
+      "aliases": [
+        "Coinvault"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Coinvault Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/CoinVaultDecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Coinvault Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/CoinVault-decrypt-howto.pdf"
+    },
+    {
+      "id": "cry128",
+      "name": "Cry128",
+      "aliases": [
+        "Cry128"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Cry128 Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/cry128",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Cry128 Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_cry128.pdf"
+    },
+    {
+      "id": "cry9",
+      "name": "Cry9",
+      "aliases": [
+        "Cry9"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Cry9 Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/cry9",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Cry9 Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_cry9.pdf"
+    },
+    {
+      "id": "crycryptor",
+      "name": "CryCryptor",
+      "aliases": [
+        "CryCryptor"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "CryDecryptor Decryptor",
+      "url": "https://github.com/eset/cry-decryptor/releases/download/v1.0/CryDecryptor.apk",
+      "notes": "No More Ransom 解密工具目录收录（ESET）：CryDecryptor Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/CryDecryptor%20Tool%20by%20ESET.pdf"
+    },
+    {
+      "id": "crybola",
+      "name": "Crybola",
+      "aliases": [
+        "Crybola"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rannoh Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rannohdecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rannoh Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RannohDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "crypt32",
+      "name": "Crypt32",
+      "aliases": [
+        "Crypt32"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Crypt32 Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/crypt32",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Crypt32 Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_crypt32.pdf"
+    },
+    {
+      "id": "crypton",
+      "name": "CryptON",
+      "aliases": [
+        "CryptON"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Crypton Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/crypton",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Crypton Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_crypton.pdf"
+    },
+    {
+      "id": "cryptokluchen",
+      "name": "Cryptokluchen",
+      "aliases": [
+        "Cryptokluchen"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "cyborg",
+      "name": "Cyborg",
+      "aliases": [
+        "Cyborg"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Cyborg Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/cyborg",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Cyborg Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_cyborg.pdf"
+    },
+    {
+      "id": "dxxd",
+      "name": "DXXD",
+      "aliases": [
+        "DXXD"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Trend Micro Ransomware Decryptor",
+      "url": "https://powerbox-na-file.trend.org/SFDC/DownloadFile_iv.php?jsonInfo=%7b%22Query%22%3a%22jn1XVHnvtwlVGuZ9XTrPudWOVgKHfE1fVf4mh9XXETPsT4jEX1DzaXiIio6niXlTxEHkXvbf%2fag68Dmuv%2fz0adD%2f3a4rmG1FhFP7q1cJhqLLyvO8VuBr65fUerKjrrzMQWzRT86MuUneIx7%2b%2bi8LufENTYCTK1vakiJw0ij34qulyJRwqAHlBbxuMm5Zy%2b5BmueD%2bfAyd%2bJceSs3oSW6q3VL9gl11LWas2jPQvUCZM9D9UDepgprqnQtF%2fU7D7%2bon%2b3OSp8OdBwED8qp9RgXb53hqzal2kXNlyntYczTaOo%3d%22%2c%22iv%22%3a%22db0d918f007fe97830d4cbc2e44b4cd2%22%7d",
+      "notes": "No More Ransom 解密工具目录收录（Trend Micro）：Trend Micro Ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/TrendMicro_how-to_guide.pdf"
+    },
+    {
+      "id": "daivol",
+      "name": "Daivol",
+      "aliases": [
+        "Daivol"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Daivol ransomware Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/diavol",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Daivol ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.emsisoft.com/ransomware-decryption-tools/howtos/emsisoft_howto_diavol.pdf"
+    },
+    {
+      "id": "damage",
+      "name": "Damage",
+      "aliases": [
+        "Damage"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Damage Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/damage",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Damage Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_damage.pdf"
+    },
+    {
+      "id": "democry",
+      "name": "Democry",
+      "aliases": [
+        "Democry"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "derialock",
+      "name": "Derialock",
+      "aliases": [
+        "Derialock"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "StupidDecryptor Decryptor",
+      "url": "https://www.bleepingcomputer.com/download/stupiddecryptor/dl/351/",
+      "notes": "No More Ransom 解密工具目录收录（Bleeping Computer）：StupidDecryptor Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.bleepingcomputer.com/ransomware/decryptor/how-to-decrypt-the-stupid-ransomware-family-with-stupiddecrypter/"
+    },
+    {
+      "id": "dragoncyber",
+      "name": "DragonCyber",
+      "aliases": [
+        "DragonCyber"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Jigsaw Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/jigsaw",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Jigsaw Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_jigsaw.pdf"
+    },
+    {
+      "id": "elvispresley",
+      "name": "ElvisPresley",
+      "aliases": [
+        "ElvisPresley"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Jigsaw Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/jigsaw",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Jigsaw Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_jigsaw.pdf"
+    },
+    {
+      "id": "encryptile",
+      "name": "EncrypTile",
+      "aliases": [
+        "EncrypTile"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "EncrypTile Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_encryptile.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast）：EncrypTile Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/EncrypTile.pdf"
+    },
+    {
+      "id": "everbe-1-0",
+      "name": "Everbe 1.0",
+      "aliases": [
+        "Everbe 1.0"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "InsaneCryptDecrypter Decryptor",
+      "url": "https://www.bleepingcomputer.com/download/insanecrypt-desucrypt-decrypter/dl/369/",
+      "notes": "No More Ransom 解密工具目录收录（Bleeping Computer）：InsaneCryptDecrypter Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.bleepingcomputer.com/ransomware/decryptor/how-to-decrypt-the-insanecrypt-or-everbe-1-family-of-ransomware/"
+    },
+    {
+      "id": "fonix",
+      "name": "FONIX",
+      "aliases": [
+        "FONIX"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "FONIX Decryptor",
+      "url": "https://download.bitdefender.com/am/malware_removal/BDFONIXDecryptor.exe",
+      "notes": "No More Ransom 解密工具目录收录（Bitdefender）：FONIX Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/FONIX%20RANSOMWARE%20DECRYPTION%20TOOL.pdf"
+    },
+    {
+      "id": "fenixlocker",
+      "name": "FenixLocker",
+      "aliases": [
+        "FenixLocker"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "FenixLocker Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/fenixlocker",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：FenixLocker Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_fenixlocker.pdf"
+    },
+    {
+      "id": "fileslocker-v1-and-v2",
+      "name": "FilesLocker v1 and v2",
+      "aliases": [
+        "FilesLocker v1 and v2"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "FilesLockerDecrypter Decryptor",
+      "url": "https://www.bleepingcomputer.com/download/fileslockerdecrypter/dl/378/",
+      "notes": "No More Ransom 解密工具目录收录（Bleeping Computer）：FilesLockerDecrypter Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.bleepingcomputer.com/ransomware/decryptor/how-to-decrypt-the-fileslocker-ransomware-with-fileslockerdecrypter/"
+    },
+    {
+      "id": "fortunecrypt",
+      "name": "FortuneCrypt",
+      "aliases": [
+        "FortuneCrypt"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "funksec",
+      "name": "FunkSec",
+      "aliases": [
+        "FunkSec"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "64 bit Decryptor；32 bit Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_funksec64.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast）：64 bit Decryptor、32 bit Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/funksec-decryptor-howto.pdf"
+    },
+    {
+      "id": "fury",
+      "name": "Fury",
+      "aliases": [
+        "Fury"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rannoh Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rannohdecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rannoh Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RannohDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "galacticryper",
+      "name": "GalactiCryper",
+      "aliases": [
+        "GalactiCryper"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "GalactiCryper Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/galacticrypter",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：GalactiCryper Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_galacticrypter.pdf"
+    },
+    {
+      "id": "getcrypt",
+      "name": "GetCrypt",
+      "aliases": [
+        "GetCrypt"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Decryptor",
+      "url": "https://www.emsisoft.com/decrypter/download/getcrypt",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_getcrypt.pdf"
+    },
+    {
+      "id": "globe",
+      "name": "Globe / Globe2 / Globe3 / Purge",
+      "aliases": [
+        "Globe / Globe2 / Globe3 / Purge",
+        "Globe/Purge",
+        "Globe2",
+        "Globe3",
+        "Globe"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Globe Decryptor；Trend Micro Ransomware Decryptor；Globe2 Decryptor 等 4 款",
+      "url": "https://decrypter.emsisoft.com/download/globe",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft、Trend Micro）：Globe Decryptor、Trend Micro Ransomware Decryptor、Globe2 Decryptor。该家族在目录中列出 4 个工具条目，可逐个尝试。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_globe.pdf"
+    },
+    {
+      "id": "globeimposter",
+      "name": "GlobeImposter",
+      "aliases": [
+        "GlobeImposter"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "GlobeImposter Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/globeimposter",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：GlobeImposter Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_globeimposter.pdf"
+    },
+    {
+      "id": "gogoogle",
+      "name": "GoGoogle",
+      "aliases": [
+        "GoGoogle"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "GoGoogle Decryptor",
+      "url": "https://download.bitdefender.com/am/malware_removal/BDGoGoogleDecryptor.exe",
+      "notes": "No More Ransom 解密工具目录收录（Bitdefender）：GoGoogle Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/StepsForDecryptionGoGoogle.pdf"
+    },
+    {
+      "id": "gomasom",
+      "name": "Gomasom",
+      "aliases": [
+        "Gomasom"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Gomasom Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/gomasom",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Gomasom Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_gomasom.pdf"
+    },
+    {
+      "id": "hkcrypt",
+      "name": "HKCrypt",
+      "aliases": [
+        "HKCrypt"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "HKCrypt Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/hkcrypt",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：HKCrypt Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_hkcrypt.pdf"
+    },
+    {
+      "id": "hermeticransom",
+      "name": "HermeticRansom",
+      "aliases": [
+        "HermeticRansom"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "HermeticRansom Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_hermeticransom.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast）：HermeticRansom Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/Avast_how-to-guide.pdf"
+    },
+    {
+      "id": "hildacrypt",
+      "name": "HildaCrypt",
+      "aliases": [
+        "HildaCrypt"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "hildacrypt Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/hildacrypt",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：hildacrypt Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_hildacrypt.pdf"
+    },
+    {
+      "id": "homuwitch",
+      "name": "HomuWitch",
+      "aliases": [
+        "HomuWitch"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "HomuWitch Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_homuwitch.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast）：HomuWitch Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/User%20Manual%20-%20HomuWitch_Decryptor.pdf"
+    },
+    {
+      "id": "iams00rry",
+      "name": "Iams00rry",
+      "aliases": [
+        "Iams00rry"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Iams00rry Decryptor",
+      "url": "https://www.emsisoft.com/decrypter/ims00rry",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Iams00rry Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_ims00rry.pdf"
+    },
+    {
+      "id": "insanecrypt",
+      "name": "InsaneCrypt",
+      "aliases": [
+        "InsaneCrypt"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "InsaneCryptDecrypter Decryptor",
+      "url": "https://www.bleepingcomputer.com/download/insanecrypt-desucrypt-decrypter/dl/369/",
+      "notes": "No More Ransom 解密工具目录收录（Bleeping Computer）：InsaneCryptDecrypter Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.bleepingcomputer.com/ransomware/decryptor/how-to-decrypt-the-insanecrypt-or-everbe-1-family-of-ransomware/"
+    },
+    {
+      "id": "iwanttits",
+      "name": "Iwanttits",
+      "aliases": [
+        "Iwanttits"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Ransomwared Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/ransomwared",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Ransomwared Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_ransomwared.pdf"
+    },
+    {
+      "id": "jsworm",
+      "name": "JSWorm",
+      "aliases": [
+        "JSWorm",
+        "JSWorm 4.0",
+        "JSWorm 2.0"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "JS WORM 2.0 Decryptor；JSWorm 4.0 Decryptor",
+      "url": "https://www.emsisoft.com/decrypter/download/jsworm-20",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：JS WORM 2.0 Decryptor、JSWorm 4.0 Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_jsworm2.pdf"
+    },
+    {
+      "id": "jaff",
+      "name": "Jaff",
+      "aliases": [
+        "Jaff"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "javalocker",
+      "name": "JavaLocker",
+      "aliases": [
+        "JavaLocker"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "JavaLocker Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/javalocker",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：JavaLocker Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_javalocker.pdf"
+    },
+    {
+      "id": "jett",
+      "name": "Jett",
+      "aliases": [
+        "Jett"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Jett Decryptor",
+      "url": "https://politiet.no/globalassets/dokumenter-strategier-og-horinger/kripos/elektroniske-spor/jett-decryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Politiet）：Jett Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://politiet.no/globalassets/dokumenter-strategier-og-horinger/kripos/elektroniske-spor/jett-decryptor-readme.pdf"
+    },
+    {
+      "id": "judge",
+      "name": "Judge",
+      "aliases": [
+        "Judge"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Judge Decryptor",
+      "url": "https://mdsassets.blob.core.windows.net/downloads/Judge-Decryptor.exe",
+      "notes": "No More Ransom 解密工具目录收录（Tesorion）：Judge Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://mdsassets.blob.core.windows.net/downloads/JudgeHowToGuide.pdf"
+    },
+    {
+      "id": "kokokrypt",
+      "name": "Kokokrypt",
+      "aliases": [
+        "Kokokrypt"
+      ],
+      "firstSeen": "",
+      "extensions": [
+        ".kokolocker"
+      ],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "KokoKrypt Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/kokokrypt",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：KokoKrypt Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_kokokrypt.pdf"
+    },
+    {
+      "id": "lechiffre",
+      "name": "LECHIFFRE",
+      "aliases": [
+        "LECHIFFRE"
+      ],
+      "firstSeen": "",
+      "extensions": [
+        ".lechiffre"
+      ],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Trend Micro Ransomware Decryptor",
+      "url": "https://powerbox-na-file.trend.org/SFDC/DownloadFile_iv.php?jsonInfo=%7b%22Query%22%3a%22jn1XVHnvtwlVGuZ9XTrPudWOVgKHfE1fVf4mh9XXETPsT4jEX1DzaXiIio6niXlTxEHkXvbf%2fag68Dmuv%2fz0adD%2f3a4rmG1FhFP7q1cJhqLLyvO8VuBr65fUerKjrrzMQWzRT86MuUneIx7%2b%2bi8LufENTYCTK1vakiJw0ij34qulyJRwqAHlBbxuMm5Zy%2b5BmueD%2bfAyd%2bJceSs3oSW6q3VL9gl11LWas2jPQvUCZM9D9UDepgprqnQtF%2fU7D7%2bon%2b3OSp8OdBwED8qp9RgXb53hqzal2kXNlyntYczTaOo%3d%22%2c%22iv%22%3a%22db0d918f007fe97830d4cbc2e44b4cd2%22%7d",
+      "notes": "No More Ransom 解密工具目录收录（Trend Micro）：Trend Micro Ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/TrendMicro_how-to_guide.pdf"
+    },
+    {
+      "id": "lambdalocker",
+      "name": "LambdaLocker",
+      "aliases": [
+        "LambdaLocker"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "LambdaLocker Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_lambdalocker.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast）：LambdaLocker Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/Avast_how-to-guide.pdf"
+    },
+    {
+      "id": "lamer",
+      "name": "Lamer",
+      "aliases": [
+        "Lamer"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "lockergoga",
+      "name": "LockerGoga",
+      "aliases": [
+        "LockerGoga"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "LockerGoga Decryptor",
+      "url": "https://download.bitdefender.com/am/malware_removal/BDLockerGogaDecryptTool.exe",
+      "notes": "No More Ransom 解密工具目录收录（Bitdefender）：LockerGoga Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/LockerGoga-Decrypt-Doc.pdf"
+    },
+    {
+      "id": "loocipher",
+      "name": "Loocipher",
+      "aliases": [
+        "Loocipher"
+      ],
+      "firstSeen": "",
+      "extensions": [
+        ".lcphr"
+      ],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Loocipher Emsisoft Decryptor；Loocipher Kisa Decryptor",
+      "url": "https://www.emsisoft.com/decrypter/loocipher",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft、KISA）：Loocipher Emsisoft Decryptor、Loocipher Kisa Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_loocipher.pdf"
+    },
+    {
+      "id": "lortok",
+      "name": "Lortok",
+      "aliases": [
+        "Lortok"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "macransom",
+      "name": "MacRansom",
+      "aliases": [
+        "MacRansom"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "MacRansom Decryptor",
+      "url": "https://esupport.trendmicro.com/media/13801530/Trend%20Micro%20Ransomware%20Decryptor_V1.0.1.zip",
+      "notes": "No More Ransom 解密工具目录收录（Trend Micro）：MacRansom Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/MacRansom.pdf"
+    },
+    {
+      "id": "mafiaware666",
+      "name": "MafiaWare666",
+      "aliases": [
+        "MafiaWare666"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "MafiaWare666 Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_mafiaware666.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast）：MafiaWare666 Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/UserManualAvastMafiaWare666Decryptor.pdf"
+    },
+    {
+      "id": "mapo",
+      "name": "Mapo",
+      "aliases": [
+        "Mapo"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Mapo Decryptor",
+      "url": "https://nomoreransom.cert.pl/static/mapo_decryptor.exe",
+      "notes": "No More Ransom 解密工具目录收录（CERT Polska）：Mapo Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.cert.pl/en/news/single/free-decryption-tool-for-mapo-ransomware/"
+    },
+    {
+      "id": "marlboro",
+      "name": "Marlboro",
+      "aliases": [
+        "Marlboro"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Marlboro Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/marlboro",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Marlboro Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_marlboro.pdf"
+    },
+    {
+      "id": "marsjoke-polyglot",
+      "name": "Marsjoke / Polyglot",
+      "aliases": [
+        "Marsjoke / Polyglot",
+        "Marsjoke",
+        "Polyglot"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rannoh Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rannohdecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rannoh Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RannohDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "megalocker",
+      "name": "MegaLocker",
+      "aliases": [
+        "MegaLocker"
+      ],
+      "firstSeen": "",
+      "extensions": [
+        ".nampohyu"
+      ],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "MegaLocker Decryptor",
+      "url": "https://www.emsisoft.com/decrypter/download/megalocker",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：MegaLocker Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_megalocker.pdf"
+    },
+    {
+      "id": "merry-x-mas",
+      "name": "Merry X-Mas",
+      "aliases": [
+        "Merry X-Mas"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Merry X-Mas Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/mrcr",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft、Check Point）：Merry X-Mas Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_mrcr.pdf"
+    },
+    {
+      "id": "midnight-endpoint",
+      "name": "Midnight / Endpoint",
+      "aliases": [
+        "Midnight / Endpoint",
+        "Midnight",
+        "Endpoint"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Midnight 64-bit Decryptor；Midnight 32-bit Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_midnight64.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast）：Midnight 64-bit Decryptor、Midnight 32-bit Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/midnight-decryptor-howto.pdf"
+    },
+    {
+      "id": "mircop",
+      "name": "MirCop",
+      "aliases": [
+        "MirCop"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Trend Micro Ransomware Decryptor",
+      "url": "https://powerbox-na-file.trend.org/SFDC/DownloadFile_iv.php?jsonInfo=%7b%22Query%22%3a%22jn1XVHnvtwlVGuZ9XTrPudWOVgKHfE1fVf4mh9XXETPsT4jEX1DzaXiIio6niXlTxEHkXvbf%2fag68Dmuv%2fz0adD%2f3a4rmG1FhFP7q1cJhqLLyvO8VuBr65fUerKjrrzMQWzRT86MuUneIx7%2b%2bi8LufENTYCTK1vakiJw0ij34qulyJRwqAHlBbxuMm5Zy%2b5BmueD%2bfAyd%2bJceSs3oSW6q3VL9gl11LWas2jPQvUCZM9D9UDepgprqnQtF%2fU7D7%2bon%2b3OSp8OdBwED8qp9RgXb53hqzal2kXNlyntYczTaOo%3d%22%2c%22iv%22%3a%22db0d918f007fe97830d4cbc2e44b4cd2%22%7d",
+      "notes": "No More Ransom 解密工具目录收录（Trend Micro）：Trend Micro Ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/TrendMicro_how-to_guide.pdf"
+    },
+    {
+      "id": "mira",
+      "name": "Mira",
+      "aliases": [
+        "Mira"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Mira Decryptor",
+      "url": "https://download.f-secure.com/support/tools/Mira-decryptor/Mira%20Ransomware%20Decryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（F-Secure）：Mira Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.f-secure.com/en/web/labs_global/mira-decryptor"
+    },
+    {
+      "id": "mole",
+      "name": "Mole",
+      "aliases": [
+        "Mole"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Mole Decryptor",
+      "url": "https://nomoreransom.cert.pl/static/mole_decryptor.exe",
+      "notes": "No More Ransom 解密工具目录收录（CERT Polska）：Mole Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。"
+    },
+    {
+      "id": "nmoreira",
+      "name": "Nmoreira",
+      "aliases": [
+        "Nmoreira"
+      ],
+      "firstSeen": "",
+      "extensions": [
+        ".maktub"
+      ],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Nmoreira Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/nmoreira",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Nmoreira Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_nmoreira.pdf"
+    },
+    {
+      "id": "noway",
+      "name": "NoWay",
+      "aliases": [
+        "NoWay"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "NoWay Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/noway",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：NoWay Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_noway.pdf"
+    },
+    {
+      "id": "noobcrypt",
+      "name": "Noobcrypt",
+      "aliases": [
+        "Noobcrypt"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Noobcrypt Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_noobcrypt.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast）：Noobcrypt Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/Avast_how-to-guide.pdf"
+    },
+    {
+      "id": "onyx2",
+      "name": "Onyx2",
+      "aliases": [
+        "Onyx2"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Onyx2 Decryptor",
+      "url": "https://github.com/Truesec/TSDecryptors/releases/download/v1.0.0.0/Truesec.Decryptors-1.0.0.0.zip",
+      "notes": "No More Ransom 解密工具目录收录（Truesec）：Onyx2 Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/UserManualOnyx2Decryptor.pdf"
+    },
+    {
+      "id": "ouroboros",
+      "name": "Ouroboros",
+      "aliases": [
+        "Ouroboros"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Ouroboros Decryptor",
+      "url": "https://download.bitdefender.com/am/malware_removal/BDOuroborosDecryptTool.exe",
+      "notes": "No More Ransom 解密工具目录收录（Bitdefender）：Ouroboros Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://labs.bitdefender.com/2019/10/ouroboros-ransomware-decryption-tool/"
+    },
+    {
+      "id": "ozozalocker",
+      "name": "Ozozalocker",
+      "aliases": [
+        "Ozozalocker"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Ozozalocker Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/ozozalocker",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Ozozalocker Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_ozozalocker.pdf"
+    },
+    {
+      "id": "pewcrypt",
+      "name": "Pewcrypt",
+      "aliases": [
+        "Pewcrypt"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Pewcrypt Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/pewcrypt",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Pewcrypt Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_pewcrypt.pdf"
+    },
+    {
+      "id": "philadelphia",
+      "name": "Philadelphia",
+      "aliases": [
+        "Philadelphia"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Philadelphia Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/philadelphia",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Philadelphia Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_philadelphia.pdf"
+    },
+    {
+      "id": "planetary",
+      "name": "Planetary",
+      "aliases": [
+        "Planetary"
+      ],
+      "firstSeen": "",
+      "extensions": [
+        ".mira"
+      ],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Planetary Decryptor",
+      "url": "https://decrypter.emsisoft.com/download/planetary",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Planetary Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_planetary.pdf"
+    },
+    {
+      "id": "pletor",
+      "name": "Pletor",
+      "aliases": [
+        "Pletor"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "plutocrypt",
+      "name": "Plutocrypt",
+      "aliases": [
+        "Plutocrypt"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Plutocrypt Decryptor",
+      "url": "https://github.com/prodaft/malware-ioc/raw/master/PlutoCrypt/plutocrypt_decryptor.exe",
+      "notes": "No More Ransom 解密工具目录收录（Prodaft）：Plutocrypt Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/User%20Manual%20-%20PlutoCrypt_Decryptor.pdf"
+    },
+    {
+      "id": "popcorn",
+      "name": "Popcorn",
+      "aliases": [
+        "Popcorn"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Popcorn Decryptor",
+      "url": "https://www.elevenpaths.com/innovation-labs/technologies/recover-popcorn#eulaModal",
+      "notes": "No More Ransom 解密工具目录收录（ElevenPaths）：Popcorn Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.elevenpaths.com/innovation-labs/technologies/recover-popcorn"
+    },
+    {
+      "id": "professeur",
+      "name": "Professeur",
+      "aliases": [
+        "Professeur"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Jigsaw Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/jigsaw",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Jigsaw Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_jigsaw.pdf"
+    },
+    {
+      "id": "prometheus",
+      "name": "Prometheus",
+      "aliases": [
+        "Prometheus"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Prometheus Decryptor",
+      "url": "https://github.com/cycraft-corp/Prometheus-Decryptor/releases/download/1.2/prometheus_decryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Cycraft、Avast）：Prometheus Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/Prometheus%20-%20How%20to%20Guide.pdf"
+    },
+    {
+      "id": "pylocky",
+      "name": "Pylocky",
+      "aliases": [
+        "Pylocky"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "pylocky_decryptor Decryptor；Pylocky outil dechiffrement Decryptor",
+      "url": "https://github.com/Cisco-Talos/pylocky_decryptor",
+      "notes": "No More Ransom 解密工具目录收录（Cisco、Police nationale）：pylocky_decryptor Decryptor、Pylocky outil dechiffrement Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://blog.talosintelligence.com/2019/01/pylocky-unlocked-cisco-talos-releases.html"
+    },
+    {
+      "id": "ranhassan",
+      "name": "RanHassan",
+      "aliases": [
+        "RanHassan"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "RanHassan Decryptor",
+      "url": "https://download.bitdefender.com/am/malware_removal/BDRanHassanDecryptTool.exe",
+      "notes": "No More Ransom 解密工具目录收录（Bitdefender）：RanHassan Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/UserManualRanHassanDecryptor.pdf"
+    },
+    {
+      "id": "ransomwared",
+      "name": "Ransomwared",
+      "aliases": [
+        "Ransomwared"
+      ],
+      "firstSeen": "",
+      "extensions": [
+        ".ransomwared"
+      ],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Ransomwared Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/ransomwared",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Ransomwared Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_ransomwared.pdf"
+    },
+    {
+      "id": "redrum",
+      "name": "RedRum",
+      "aliases": [
+        "RedRum"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "RedRum Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/redrum",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：RedRum Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_redrum.pdf"
+    },
+    {
+      "id": "rotor",
+      "name": "Rotor",
+      "aliases": [
+        "Rotor"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "snslocker",
+      "name": "SNSLocker",
+      "aliases": [
+        "SNSLocker"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Trend Micro Ransomware Decryptor",
+      "url": "https://powerbox-na-file.trend.org/SFDC/DownloadFile_iv.php?jsonInfo=%7b%22Query%22%3a%22jn1XVHnvtwlVGuZ9XTrPudWOVgKHfE1fVf4mh9XXETPsT4jEX1DzaXiIio6niXlTxEHkXvbf%2fag68Dmuv%2fz0adD%2f3a4rmG1FhFP7q1cJhqLLyvO8VuBr65fUerKjrrzMQWzRT86MuUneIx7%2b%2bi8LufENTYCTK1vakiJw0ij34qulyJRwqAHlBbxuMm5Zy%2b5BmueD%2bfAyd%2bJceSs3oSW6q3VL9gl11LWas2jPQvUCZM9D9UDepgprqnQtF%2fU7D7%2bon%2b3OSp8OdBwED8qp9RgXb53hqzal2kXNlyntYczTaOo%3d%22%2c%22iv%22%3a%22db0d918f007fe97830d4cbc2e44b4cd2%22%7d",
+      "notes": "No More Ransom 解密工具目录收录（Trend Micro）：Trend Micro Ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/TrendMicro_how-to_guide.pdf"
+    },
+    {
+      "id": "simplelocker",
+      "name": "SimpleLocker",
+      "aliases": [
+        "SimpleLocker"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Simplelocker Decryptor",
+      "url": "https://seed.kisa.or.kr/kisa/Board/57/detailView.do",
+      "notes": "No More Ransom 解密工具目录收录（KISA）：Simplelocker Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/SImplelocker_decryptiontool_user_manual.pdf"
+    },
+    {
+      "id": "simplocker",
+      "name": "Simplocker",
+      "aliases": [
+        "Simplocker"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Simplelocker Decryptor",
+      "url": "https://download.eset.com/com/eset/tools/decryptors/simplocker/latest/eset-simplocker-decryptor.apk",
+      "notes": "No More Ransom 解密工具目录收录（ESET）：Simplelocker Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/ESET_Simplocker_Decryption%20tool.pdf"
+    },
+    {
+      "id": "spartcrypt",
+      "name": "SpartCrypt",
+      "aliases": [
+        "SpartCrypt"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "SpartCrypt Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/spartcrypt",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：SpartCrypt Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_spartcrypt.pdf"
+    },
+    {
+      "id": "syrk",
+      "name": "Syrk",
+      "aliases": [
+        "Syrk"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Syrk Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/syrk",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Syrk Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_syrk.pdf"
+    },
+    {
+      "id": "tarrak",
+      "name": "Tarrak",
+      "aliases": [
+        "Tarrak"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Tarrak ransomware 32-bit Decryptor；Tarrak ransomware 64-bit Decryptor",
+      "url": "https://files.avast.com/files/decryptor/avast_decryptor_tarrak.exe",
+      "notes": "No More Ransom 解密工具目录收录（Avast）：Tarrak ransomware 32-bit Decryptor、Tarrak ransomware 64-bit Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/Avast_how-to-guide.pdf"
+    },
+    {
+      "id": "teamxrat-xpan",
+      "name": "Teamxrat/Xpan",
+      "aliases": [
+        "Teamxrat/Xpan",
+        "Teamxrat",
+        "Xpan"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Trend Micro Ransomware Decryptor",
+      "url": "https://powerbox-na-file.trend.org/SFDC/DownloadFile_iv.php?jsonInfo=%7b%22Query%22%3a%22jn1XVHnvtwlVGuZ9XTrPudWOVgKHfE1fVf4mh9XXETPsT4jEX1DzaXiIio6niXlTxEHkXvbf%2fag68Dmuv%2fz0adD%2f3a4rmG1FhFP7q1cJhqLLyvO8VuBr65fUerKjrrzMQWzRT86MuUneIx7%2b%2bi8LufENTYCTK1vakiJw0ij34qulyJRwqAHlBbxuMm5Zy%2b5BmueD%2bfAyd%2bJceSs3oSW6q3VL9gl11LWas2jPQvUCZM9D9UDepgprqnQtF%2fU7D7%2bon%2b3OSp8OdBwED8qp9RgXb53hqzal2kXNlyntYczTaOo%3d%22%2c%22iv%22%3a%22db0d918f007fe97830d4cbc2e44b4cd2%22%7d",
+      "notes": "No More Ransom 解密工具目录收录（Trend Micro）：Trend Micro Ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/TrendMicro_how-to_guide.pdf"
+    },
+    {
+      "id": "thanatos",
+      "name": "Thanatos",
+      "aliases": [
+        "Thanatos"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Thanatos Decryptor",
+      "url": "https://github.com/Cisco-Talos/ThanatosDecryptor",
+      "notes": "No More Ransom 解密工具目录收录（Cisco）：Thanatos Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://talosintelligence.com/thanatos_decryptor"
+    },
+    {
+      "id": "thunderx",
+      "name": "ThunderX",
+      "aliases": [
+        "ThunderX"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "ThunderX Decryptor",
+      "url": "https://mdsassets.blob.core.windows.net/downloads/ThunderX-Decryptor.exe",
+      "notes": "No More Ransom 解密工具目录收录（Tesorion）：ThunderX Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/ThunderXHowToGuide.pdf"
+    },
+    {
+      "id": "trustezeb",
+      "name": "Trustezeb",
+      "aliases": [
+        "Trustezeb"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Trustezeb.A Decryptor",
+      "url": "https://download.eset.com/com/eset/tools/decryptors/trustezeb_a/latest/esettrustezebadecoder.exe",
+      "notes": "No More Ransom 解密工具目录收录（ESET）：Trustezeb.A Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/kb7083_TrustezebA.PDF"
+    },
+    {
+      "id": "turkstatic",
+      "name": "TurkStatic",
+      "aliases": [
+        "TurkStatic"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "TurkStatic Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/turkstatik",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：TurkStatic Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_turkstatik.pdf"
+    },
+    {
+      "id": "vcryptor",
+      "name": "VCRYPTOR",
+      "aliases": [
+        "VCRYPTOR"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "VCRYPTOR Decryptor",
+      "url": "https://www.elevenpaths.com/downloads/vcrypt_decryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（ElevenPaths）：VCRYPTOR Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/VCrypt_how-to_guide.pdf"
+    },
+    {
+      "id": "wannacryfake",
+      "name": "WannaCryFake",
+      "aliases": [
+        "WannaCryFake"
+      ],
+      "firstSeen": "",
+      "extensions": [
+        ".wannacry"
+      ],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "WannaCryFake Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/wannacryfake",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：WannaCryFake Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_syrk.pdf"
+    },
+    {
+      "id": "wildfire",
+      "name": "Wildfire",
+      "aliases": [
+        "Wildfire"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Wildfire Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/RU/WildfireDecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab、Intel Security）：Wildfire Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/WildFire_Decryptor_how_to.pdf"
+    },
+    {
+      "id": "xdata",
+      "name": "XData",
+      "aliases": [
+        "XData"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "xorbat",
+      "name": "XORBAT",
+      "aliases": [
+        "XORBAT"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Trend Micro Ransomware Decryptor",
+      "url": "https://powerbox-na-file.trend.org/SFDC/DownloadFile_iv.php?jsonInfo=%7b%22Query%22%3a%22jn1XVHnvtwlVGuZ9XTrPudWOVgKHfE1fVf4mh9XXETPsT4jEX1DzaXiIio6niXlTxEHkXvbf%2fag68Dmuv%2fz0adD%2f3a4rmG1FhFP7q1cJhqLLyvO8VuBr65fUerKjrrzMQWzRT86MuUneIx7%2b%2bi8LufENTYCTK1vakiJw0ij34qulyJRwqAHlBbxuMm5Zy%2b5BmueD%2bfAyd%2bJceSs3oSW6q3VL9gl11LWas2jPQvUCZM9D9UDepgprqnQtF%2fU7D7%2bon%2b3OSp8OdBwED8qp9RgXb53hqzal2kXNlyntYczTaOo%3d%22%2c%22iv%22%3a%22db0d918f007fe97830d4cbc2e44b4cd2%22%7d",
+      "notes": "No More Ransom 解密工具目录收录（Trend Micro）：Trend Micro Ransomware Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/TrendMicro_how-to_guide.pdf"
+    },
+    {
+      "id": "yatron",
+      "name": "Yatron",
+      "aliases": [
+        "Yatron"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Rakhni Decryptor",
+      "url": "https://media.kaspersky.com/utilities/VirusUtilities/EN/rakhnidecryptor.zip",
+      "notes": "No More Ransom 解密工具目录收录（Kaspersky Lab）：Rakhni Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.nomoreransom.org/uploads/RakhniDecryptor_how-to_guide.pdf"
+    },
+    {
+      "id": "zq",
+      "name": "ZQ",
+      "aliases": [
+        "ZQ"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "ZQ Decryptor",
+      "url": "https://www.emsisoft.com/decrypter/download/zq",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：ZQ Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_zq.pdf"
+    },
+    {
+      "id": "zerofucks",
+      "name": "ZeroFucks",
+      "aliases": [
+        "ZeroFucks"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "ZeroFucks Decryptor",
+      "url": "https://www.emsisoft.com/decrypter/zerofucks",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：ZeroFucks Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://www.emsisoft.com/decrypter/howtos/emsisoft_howto_zerofucks.pdf"
+    },
+    {
+      "id": "ziggy",
+      "name": "Ziggy",
+      "aliases": [
+        "Ziggy"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Ziggy Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/ziggy",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Ziggy Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_ziggy.pdf"
+    },
+    {
+      "id": "zorab",
+      "name": "Zorab",
+      "aliases": [
+        "Zorab"
+      ],
+      "firstSeen": "",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（以 No More Ransom 官方解密器说明为准）",
+      "status": "free",
+      "engine": "external",
+      "tool": "Zorab Decryptor",
+      "url": "https://www.emsisoft.com/ransomware-decryption-tools/download/zorab",
+      "notes": "No More Ransom 解密工具目录收录（Emsisoft）：Zorab Decryptor。不同变体的适用性以官方说明为准，解密前先备份样本与勒索信。 使用指南：https://decrypter.emsisoft.com/howtos/emsisoft_howto_zorab.pdf"
+    },
+    {
+      "id": "hscript",
+      "name": "HScript",
+      "aliases": [
+        "HScript",
+        "F6 HScript"
+      ],
+      "firstSeen": "2026-11",
+      "extensions": [],
+      "noteNames": [
+        "hacker_contact.txt"
+      ],
+      "noteMarkers": [
+        "fridayx33"
+      ],
+      "algorithm": "未公开（2026-11 出现，公开逆向资料有限）",
+      "status": "free",
+      "engine": "external",
+      "tool": "F6 HScript 解密器（HScriptDec）",
+      "url": "https://github.com/f6-dfir/Ransomware/tree/main/HScript",
+      "notes": "F6 于 2026-12-01 免费发布 HScript 解密器（HScriptDec），F6 此前也为 Phobos、Hive 等家族提供过解密工具。HScript 于 2026-11 出现，主要针对中东地区，加密文件后缀 .enc（该后缀过于通用，未纳入扩展名特征，靠勒索信判断），勒索信 hacker_contact.txt，Telegram 联系方式 @fridayx33。第三方英文报道见 docs/RESOURCES.md 第 159–160 项。"
+    },
+    {
+      "id": "jass",
+      "name": "JASS",
+      "aliases": [
+        "JASS",
+        ".jass"
+      ],
+      "firstSeen": "2026-10",
+      "extensions": [
+        ".jass"
+      ],
+      "noteNames": [
+        "LOCKED.txt"
+      ],
+      "noteMarkers": [
+        "jass"
+      ],
+      "algorithm": "XOR 固定密钥流：每个文件仅前 20,000 字节被 XOR 加密，其余字节明文",
+      "status": "free",
+      "engine": "external",
+      "tool": "Xyntrax JASS-Decryptor（社区工具，Rivitna 原始 Python 脚本）",
+      "url": "https://github.com/Xyntrax/JASS-Decryptor",
+      "notes": "2026-10 出现的 .jass 样本（勒索信 LOCKED.txt），疑为自制勒索、家族归属尚未最终确定；社区解密器逆转前 20,000 字节的 XOR 后恢复文件，未经厂商验证，先备份样本。另见 BleepingComputer 支持帖 t/819569 与 docs/RESOURCES.md 第 161 项。"
+    },
+    {
+      "id": "dev7",
+      "name": "Dev7 / Micro",
+      "aliases": [
+        "Dev7",
+        "Micro",
+        "Dev7gang",
+        "LarpStealer"
+      ],
+      "firstSeen": "2026-10",
+      "extensions": [
+        ".cryptedmicro",
+        ".crpyted",
+        ".dev7gang",
+        ".yuli"
+      ],
+      "noteNames": [
+        "+README-WARNING+.txt"
+      ],
+      "noteMarkers": [
+        "dev7gang",
+        "cryptedmicro"
+      ],
+      "algorithm": "AES-ECB（原始格式，无 KDF / IV / 盐的弱密钥派生）与 AES-GCM（新格式，密钥设置保存在格式数据中）",
+      "status": "free",
+      "engine": "external",
+      "tool": "unmicro（Rho-9 Systems，社区免费工具）",
+      "url": "https://github.com/Rho-9-Official/Dev7-decryptor",
+      "notes": "2026-10 出现的 Dev7 / Micro 家族（含 LarpStealer 衍生品 .yuli）。unmicro 5.x 支持 .cryptedmicro、.crpyted（原文拼写）、.dev7gang、.yuli，并按 formats.json 中的密钥设置恢复；属第三方社区工具，未经厂商验证，先备份样本。另见 BleepingComputer 支持帖 t/819058 与 docs/RESOURCES.md 第 162 项。"
+    },
+    {
+      "id": "weaxor",
+      "name": "Weaxor",
+      "aliases": [
+        "Weaxor"
+      ],
+      "firstSeen": "2026-12",
+      "extensions": [
+        ".weax"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        "weax"
+      ],
+      "algorithm": "Mallox/TargetCompany 系载荷（.weax）；公开技术分析有限",
+      "status": "key",
+      "engine": "external",
+      "tool": "暂无公开专用解密器（可尝试 Avast Mallox / TargetCompany 解密器，仅覆盖对应旧变体）",
+      "url": "https://www.vmray.com/nemesiis-ransomware-victims-have-a-second-problem-stolen-passwords/",
+      "notes": "据 VMRay 2026-12-18 分析，攻击者经 NemesIIS（CVE-2026-142748）打入 IIS 服务，在加密 .weax 文件前先窃取凭据；属 Mallox 系，先排查凭据泄露与横向移动。"
+    },
+    {
+      "id": "citrus",
+      "name": "Citrus",
+      "aliases": [
+        "Citrus",
+        "Sn00py"
+      ],
+      "firstSeen": "2026-11",
+      "extensions": [
+        ".citrus"
+      ],
+      "noteNames": [],
+      "noteMarkers": [
+        ".citrus"
+      ],
+      "algorithm": "RSA-2048 + ChaCha20（Go 编写），RaaS 团伙 Sn00py 运营",
+      "status": "key",
+      "engine": "external",
+      "tool": "无公开解密器",
+      "url": "https://securelist.com/citrus-ransomware/121879/",
+      "notes": "Securelist 2026-11-11 首个公开分析：不加密系统文件；截至 2026-12 无公开解密方法，恢复依赖备份。"
+    },
+    {
+      "id": "deadlock",
+      "name": "DeadLock",
+      "aliases": [
+        "DeadLock"
+      ],
+      "firstSeen": "2026",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（2026 Q3 活跃 RaaS，公开分析有限）",
+      "status": "key",
+      "engine": "external",
+      "tool": "无公开解密器",
+      "url": "https://research.checkpoint.com/2026/the-state-of-ransomware-q3-2026/",
+      "notes": "Check Point Q3 2026：约 3.5% 受害者份额；截至 2026-12 无公开免费解密器。"
+    },
+    {
+      "id": "the-gentlemen",
+      "name": "The Gentlemen",
+      "aliases": [
+        "TheGentlemen",
+        "The Gentlemen RaaS"
+      ],
+      "firstSeen": "2026",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（2026 年新兴 RaaS，公开分析有限）",
+      "status": "key",
+      "engine": "external",
+      "tool": "无公开解密器",
+      "url": "https://www.blackfog.com/blackfog-q3-2026-ransomware-report-press-release/",
+      "notes": "Check Point Q3 2026 以 339 家（12%）与 Qilin 并列首位，BlackFog 称其 2026 Q3 最活跃；无公开免费解密器。"
+    },
+    {
+      "id": "dragonforce",
+      "name": "DragonForce",
+      "aliases": [
+        "DragonForce"
+      ],
+      "firstSeen": "2024",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（RaaS，2024 起活跃）",
+      "status": "key",
+      "engine": "external",
+      "tool": "无公开解密器",
+      "url": "https://research.checkpoint.com/2026/the-state-of-ransomware-q3-2026/",
+      "notes": "2024 年起活跃的 RaaS；Check Point Q3 2026 约占 2.4%。KDDI Memento 仅在事前部署记录阶段时可用于恢复（模拟验证覆盖），无事后免费解密器。"
+    },
+    {
+      "id": "safepay",
+      "name": "SafePay",
+      "aliases": [
+        "SafePay"
+      ],
+      "firstSeen": "2024",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "未公开（2024 年末出现的 RaaS）",
+      "status": "key",
+      "engine": "external",
+      "tool": "无公开解密器",
+      "url": "https://research.checkpoint.com/2026/the-state-of-ransomware-q3-2026/",
+      "notes": "2024 年末出现；Check Point Q3 2026 约占 2.7%；无公开免费解密器。"
+    },
+    {
+      "id": "krybit",
+      "name": "Krybit",
+      "aliases": [
+        "Krybit"
+      ],
+      "firstSeen": "2026",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "Babuk 系加密器（Windows / NAS / ESXi），无私有密钥不可解",
+      "status": "key",
+      "engine": "external",
+      "tool": "无公开解密器",
+      "url": "https://research.checkpoint.com/2026/the-state-of-ransomware-q3-2026/",
+      "notes": "2026 年出现的 RaaS；Check Point Q3 2026 约占 3.4%；使用 Babuk 系加密器（Windows / NAS / ESXi），无公开免费解密器。"
+    },
+    {
+      "id": "sorry",
+      "name": "Sorry",
+      "aliases": [
+        "Sorry Ransomware"
+      ],
+      "firstSeen": "2026-08",
+      "extensions": [],
+      "noteNames": [],
+      "noteMarkers": [],
+      "algorithm": "Linux 平台；加密算法未公开确认",
+      "status": "key",
+      "engine": "external",
+      "tool": "无公开解密器",
+      "url": "http://news.china.com.cn/2026-08/11/content_118641894.shtml",
+      "notes": "国家计算机病毒应急处理中心 2026-08-11 预警：可在国内主流 Linux 发行版（含信创系统）运行并主动传播，无密钥暂无可靠恢复方法；建议隔离主机并依赖备份。"
     }
   ]
 }

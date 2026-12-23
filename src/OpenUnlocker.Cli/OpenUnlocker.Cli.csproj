@@ -8,7 +8,7 @@
     <LangVersion>12</LangVersion>
     <RootNamespace>OpenUnlocker.Cli</RootNamespace>
     <AssemblyName>ou</AssemblyName>
-    <Version>1.0.4</Version>
+    <Version>1.0.5</Version>
     <Description>OpenUnlocker 命令行工具：扫描、识别、解密与密钥恢复（跨平台）</Description>
   </PropertyGroup>
 

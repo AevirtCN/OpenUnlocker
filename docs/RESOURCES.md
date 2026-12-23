@@ -1,6 +1,6 @@
-# 参考资料索引（144 项）
+# 参考资料索引（174 项）
 
-本文件由 `docs/references/decryption-resources-144.csv` 自动生成，与《勒索软件解密方法整理——面向开源勒索解密工具开发的资料汇编》（`docs/references/ransomware-decryption-methods-2026-12.docx`）配套：正文按“解密所依赖的弱点类型”归纳方法，本索引给出全部 144 条资料的出处、要点与链接。
+本文件由 `docs/references/decryption-resources-174.csv` 自动生成，与《勒索软件解密方法整理——面向开源勒索解密工具开发的资料汇编》（`docs/references/ransomware-decryption-methods-2026-12.docx`）配套：正文按“解密所依赖的弱点类型”归纳方法，本索引给出全部 174 条资料的出处、要点与链接。
 
 > 资料截至 2026 年 12 月，汇编自公开来源；链接可访问性与工具支持范围以原始页面为准。OpenUnlocker 只整理防御性恢复资料，不提供任何与勒索者联系或支付赎金的功能。
 
@@ -8,13 +8,13 @@
 
 | 资源类型 | 条数 | 主要内容 |
 | --- | --- | --- |
-| 官方项目与工具目录 | 18 | No More Ransom 中英文目录、ID Ransomware、Emsisoft / Avast / Kaspersky / Trend Micro / KISA 目录与说明文档 |
-| 技术分析/解密原理与公告 | 41 | Avast、Bitdefender、Truesec 等对 Akira、BianLian、Rhysida、DoNex、Hive、Black Basta、REvil、GandCrab、Shade、WannaCry 等的分析 |
-| 执法行动与政府指南 | 17 | Europol 与 LockBit、CISA/FBI 与 ESXiArgs、KISA 公告、韩国政策简报及相关通报 |
-| 学术论文与研究 | 16 | Hive 主密钥恢复、三代家族加密机制对比、解密工具有效性实测、PayBreak、CryptoDrop、PRNG 钩子等 |
-| 中文资料 | 15 | 360 SnowSoul、奇安信 Hakbit 与 WannaRen、腾讯 Stop 分析、FreeBuf 逆向实例、天融信 Conti 等 |
-| 开源实现与代码资料 | 37 | White Phoenix、Black Basta Buster、akira-bruteforce、TSDecryptors、Phobos CUDA POC、WanaKiwi 等 |
-| 合计 | 144 | 完整条目见下表 |
+| 官方项目与工具目录 | 18 | No More Ransom 中英文目录、ID Ransomware、Emsisoft / Avast / Kaspersky / Trend Micro / KISA / Norton 目录与说明文档 |
+| 技术分析/解密原理与公告 | 60 | Avast、Bitdefender、Truesec、Check Point、KDDI、IONSEC、F6、Group-IB、Securelist、VMRay 等对 Akira、BianLian、Rhysida、DoNex、Hive、Black Basta、REvil、GandCrab、Shade、WannaCry、Qilin、Citrus、Weaxor、HScript 等的分析与公告 |
+| 执法行动与政府指南 | 18 | Europol 与 LockBit、CISA/FBI 与 ESXiArgs、KISA 公告、日本警察厅 Phobos / 8base 解密器、国家计算机病毒应急处理中心预警及相关通报 |
+| 学术论文与研究 | 20 | Hive 主密钥恢复、Rhysida 时间种子解密（arXiv / Computers & Security）、ESXi trailer 分析、KDDI Memento、三代家族加密机制对比、解密工具有效性实测、PayBreak、CryptoDrop、PRNG 钩子等 |
+| 中文资料 | 16 | 360 SnowSoul、奇安信 Hakbit 与 WannaRen、腾讯 Stop 分析、FreeBuf 逆向实例、天融信 Conti、国家计算机病毒应急处理中心 “Sorry” 预警等 |
+| 开源实现与代码资料 | 42 | White Phoenix、Black Basta Buster、akira-bruteforce、TSDecryptors、Phobos CUDA POC、WanaKiwi、INSITO、Memento、HScriptDec、JASS-Decryptor、unmicro 等 |
+| 合计 | 174 | 完整条目见下表 |
 
 ## 官方项目与工具目录（18）
 
@@ -108,7 +108,7 @@ Save My Disk · 2026-06-02 · 英语 · 关联：识别/取证
 详细取证式流程：在隔离设备上准备样本、提取加密小文件、计算哈希与首尾字节十六进制、上传识别。  
 <https://www.save-my-disk.com/en/blog/identify-ransomware-id-ransomware>
 
-## 技术分析/解密原理与公告（41）
+## 技术分析/解密原理与公告（60）
 
 **19. Avast：与 Cisco Talos、荷兰警方合作更新 Babuk 解密器（Tortilla 变种）**  
 Avast Threat Labs · 2024-01-09 · 英语 · 关联：Babuk / Tortilla  
@@ -126,8 +126,8 @@ Avast Threat Labs · 2024-07 · 英语 · 关联：DoNex / DarkRace / Muse
 <https://decoded.avast.io/threatresearch/decrypted-donex-ransomware-and-its-predecessors/>
 
 **22. Avast：Decrypted - Rhysida Ransomware**  
-Avast / Gen Digital · 2023-08 · 英语 · 关联：Rhysida  
-分析 Rhysida 加密实现缺陷并发布免费解密器，说明受支持变种的识别特征与使用步骤。  
+Avast / Gen Digital · 2024-02-13 · 英语 · 关联：Rhysida  
+介绍国民大学/KISA 公开的 Rhysida Windows 解密器原理（时间种子 PRNG），Avast 随后将其整合进自有解密器并说明受支持变种与使用步骤。  
 <https://www.gendigital.com/blog/insights/research/decrypted-rhysida-ransomware>
 
 **23. Avast：Decrypted - Akira Ransomware**  
@@ -315,7 +315,102 @@ PCrisk · 2023-02-17 · 意大利语 · 关联：Lorenz
 说明 Lorenz 的 .Lorenz.sz40 扩展名、勒索信文件名与“部分文件被加密 bug 损坏无法恢复”的背景。  
 <https://www.pcrisk.it/guide-per-la-rimozione/11816-lorenz-ransomware>
 
-## 执法行动与政府指南（17）
+**146. 日本警察厅推出 Phobos 勒索软件免费解密器**  
+BleepingComputer · 2025-07-18 · 英语 · 关联：Phobos / 8base  
+报道日本警察厅发布 Phobos 解密器：受害者可免费恢复文件，工具同时适用于与 Phobos 关联的 8base；说明获取方式与使用注意事项。  
+<https://www.bleepingcomputer.com/news/security/new-phobos-ransomware-decryptor-lets-victims-recover-files-for-free/>
+
+**147. Phobos 勒索软件恢复方案汇总（2026）**  
+Gridinsoft · 2026-12-21 · 英语 · 关联：Phobos  
+汇总 Phobos 的恢复选项：日本警察厅 PhDec 解密器（ZIP，附英文 PDF 指南）、Emsisoft 等厂商工具，以及备份、卷影副本等替代路径。  
+<https://blog.gridinsoft.com/phobos-ransomware-recovery/>
+
+**148. 韩国研究团队破解 Rhysida 并公开 Windows 解密工具**  
+IT Brew · 2024-02-23 · 英语 · 关联：Rhysida  
+报道国民大学（Kookmin University）与 KISA 团队分析出 Rhysida 的 PRNG 弱点并公开 Windows 解密工具，补充漏洞成因与业界评价。  
+<https://www.itbrew.com/stories/2024/02/23/korean-researchers-crack-open-rhysida-ransomware-release-decryption-tool>
+
+**152. Decrypted: Rhysida ransomware**  
+Gen Digital（Avast） · 2024-02-13 · 英语 · 关联：Rhysida  
+介绍国民大学/KISA 公开的 Rhysida Windows 解密器原理（时间种子 PRNG），Avast 随后将其整合进自有解密器；适用范围仅限 Windows 加密器。  
+<https://www.gendigital.com/blog/insights/research/decrypted-rhysida-ransomware>
+
+**153. Rhysida ransomware decryptor publicly released**  
+SC Media · 2024-02 · 英语 · 关联：Rhysida  
+报道 Rhysida Windows 解密器公开：利用 CSPRNG 时间种子漏洞，受害者可免费恢复文件；提醒 ESXi 版本不在覆盖范围内。  
+<https://www.scmagazine.com/news/rhysida-ransomware-decryptor-publicly-released>
+
+**154. Free Rhysida ransomware decryptor for Windows exploits RNG flaw**  
+BleepingComputer · 2024-02-12 · 英语 · 关联：Rhysida  
+拆解 Rhysida 的 RNG 缺陷与解密工具用法，指出只适用于 Windows 版、不覆盖 ESXi 与 PowerShell 变种（Fabian Wosar 评论）。  
+<https://www.bleepingcomputer.com/news/security/free-rhysida-ransomware-decryptor-for-windows-exploits-rng-flaw/>
+
+**155. Rhysida ransomware decryptor released**  
+Help Net Security · 2024-02-12 · 英语 · 关联：Rhysida  
+报道解密器发布与获取方式，说明其由国民大学与 KISA 合作开发。  
+<https://www.helpnetsecurity.com/2024/02/12/rhysida-ransomware-decryptor/>
+
+**157. INSITO: Rhysida ESXi recovery tool**  
+IONSEC · 2026-11-07 · 英语 · 关联：Rhysida（ESXi）  
+官方博客：说明 ESXi 变种加密流程（ChaCha20 生成器 + AES-256-CTR）、0x40C 字节 trailer 结构（RSA-4096-OAEP 密钥、IV、len、type、OAEP label）与校验方法，以及使用限制（仅公开 ESXi 版本，>1 MiB 文件未验证）。  
+<https://www.ionsec.io/resources/insito-rhysida-esxi-recovery/>
+
+**159. Linux 向けランサムウエア対策ツール「Memento」を OSS 公開**  
+KDDI 総合研究所 · 2026-10-16 · 日语 · 关联：Qilin / Babuk / DragonForce / Prince  
+发布公告：事前记录攻击期间的随机数请求、事后离线重建密钥。模拟验证：Qilin 100 文件 0.36 h、500 文件 45 h 且 100% 恢复；Babuk 需先转储进程内存提取公钥（准确率 >99.9%），100 文件 11 h、500 文件 54 h。相关论文将在 CSS2026 发表。  
+<https://www.kddi-research.jp/topics/2026/101601.html>
+
+**160. F6 发布 HScript 勒索软件免费解密器**  
+F6 · 2026-12-01 · 俄语 · 关联：HScript  
+F6 官方公告：免费发布 HScript 解密器（HScriptDec）；此前 F6 也曾为 Phobos、Hive 等家族提供解密工具。  
+<https://www.f6.ru/media-center/press-releases/decryptor-hscript/>
+
+**164. Breaking Akira's Clock: Recovering Files Without the Ransom Key**  
+shaddy43 · 2026-10-23 · 英语 · 关联：Akira  
+逆向新款 Akira 品牌 Windows 加密器：每个文件密钥仅以机器 uptime 计数器（十进制字符串）作为 Yarrow-256 种子，把“猜 128 位密钥”变成“猜毫秒级加密时刻”；盲测 4/4 真实文件字节级恢复（单文件约 30 分钟，个别需第二轮 21 分钟），重启或时间窗口过大会失效。  
+<https://shaddy43.com/MalwareAnalysisSeries/Akira/>
+
+**165. The State of Ransomware Q3 2026**  
+Check Point Research · 2026-11 · 英语 · 关联：Qilin、The Gentlemen、INC、DeadLock、Akira、Krybit、SafePay、Storm、DragonForce、Clop  
+2026 Q3 共 2,830 名受害者创纪录：Qilin 以 366 家（13%）居首，The Gentlemen 339（12%），INC 109（4%），DeadLock/Krybit/Akira 等随后；支付率低于 25%。  
+<https://research.checkpoint.com/2026/the-state-of-ransomware-q3-2026/>
+
+**166. Check Point 报告：2026 Q3 勒索攻击创新高、生态碎片化**  
+Help Net Security · 2026-11-24 · 英语 · 关联：同上  
+对 Check Point Q3 2026 报告的解读：Qilin 与 The Gentlemen 并居首位，勒索生态碎片化，付费率持续走低。  
+<https://www.helpnetsecurity.com/2026/11/24/check-point-ransomware-attacks-q3-2026-report/>
+
+**167. BlackFog Q3 2026 Ransomware Report**  
+BlackFog · 2026-12 · 英语 · 关联：The Gentlemen / Qilin  
+报告指出 The Gentlemen 与 Qilin 同为 2026 Q3 最活跃团伙，并给出数据外泄与勒索趋势统计。  
+<https://www.blackfog.com/blackfog-q3-2026-ransomware-report-press-release/>
+
+**169. Inside Qilin ransomware: ESXi attacks, affiliate networks and double extortion**  
+Acronis Threat Research Unit · 2026 · 英语 · 关联：Qilin  
+拆解 Qilin 的 ESXi 加密器、附属团伙网络与双重勒索流程，说明其为何没有公开免费解密器。  
+<https://www.acronis.com/en/tru/posts/inside-qilin-ransomware-esxi-attacks-affiliate-networks-and-double-extortion/>
+
+**170. Citrus Ransomware: TTPs and links to Toy Ghouls**  
+Securelist（Kaspersky） · 2026-11-11 · 英语 · 关联：Citrus / Sn00py  
+首个公开分析：Go 编写，RSA-2048 + ChaCha20，扩展名 .citrus，由 RaaS 团伙 Sn00py 运营，不加密系统文件。  
+<https://securelist.com/citrus-ransomware/121879/>
+
+**171. Weaxor ransomware victims have a second problem: stolen passwords**  
+VMRay · 2026-12-18 · 英语 · 关联：Weaxor（Mallox 系）  
+分析 Weaxor（.weax，Mallox 系）：经 NemesIIS（CVE-2026-142748）打入 IIS 服务，加密同时先窃取凭据。  
+<https://www.vmray.com/nemesiis-ransomware-victims-have-a-second-problem-stolen-passwords/>
+
+**172. Ransomware debris: an analysis of the RansomHub operation**  
+Group-IB · 2025-04-30 · 英语 · 关联：RansomHub  
+RansomHub 于 2025-04-01 停止运营后的残局分析：附属团伙流向 Qilin 等 RaaS，并总结其运营模式。  
+<https://www.group-ib.com/blog/ransomware-debris/>
+
+**173. Free ransomware decryption tools（2026 更新）**  
+Norton / Gen Digital · 2026 · 英语 · 关联：BianLian、Conti、DoNex、Fonix、FunkSec、HermeticRansom、HomuWitch、Jigsaw、MafiaWare666、Mallox、Midnight、Prometheus、Rhysida、TargetCompany  
+汇总 Gen Digital（Avast/Norton）发布的 37 款免费解密器对应的主要家族与使用入口。  
+<https://us.norton.com/blog/malware/ransomware-decryption-tools>
+
+## 执法行动与政府指南（18）
 
 **60. Europol：执法部门重创全球最大勒索行动 LockBit（含解密工具说明）**  
 Europol · 2024-02-20 · 英语 · 关联：LockBit 3.0 / Operation Cronos  
@@ -402,7 +497,12 @@ Threatpost · 2016-07-14 · 英语 · 关联：CryptoDrop/CryptoLock
 报道 CryptoDrop 基于文件写入熵变化与行为指标实时拦截加密，中位仅损失 10 个文件。  
 <https://threatpost.com/academics-build-early-warning-ransomware-detection-system/119288/>
 
-## 学术论文与研究（16）
+**145. 日本警察厅发布 Phobos / 8base 解密工具**  
+日本警察厅（NPA）网络安全对策课 · 2025-07-18 · 日语/英语 · 关联：Phobos / 8base  
+日本警察厅开发并免费公开的 Phobos / 8base 解密器（PhDec），附英文使用指南；同期上线 No More Ransom（Tool made by Japanese Police）。浏览器可能将其误报为恶意程序，应从官方渠道获取。  
+<https://www.npa.go.jp/bureau/cyber/countermeasures/ransom/phobos.html>
+
+## 学术论文与研究（20）
 
 **77. A Method for Decrypting Data Infected with Hive Ransomware（arXiv:2202.08477）**  
 Giyoon Kim 等（국민대） · 2022-02 · 英语 · 关联：Hive v1-v3  
@@ -484,7 +584,27 @@ Cyberly · 2025-03-19 · 英语 · 关联：解密工具可靠性
 评论文章，总结影响解密工具成功率的关键因素与局限性。  
 <https://www.cyberly.org/en/are-ransomware-decryption-tools-reliable/index.html>
 
-## 中文资料（15）
+**149. 针对 Rhysida 勒索软件的数据解密方法（arXiv:2402.06440）**  
+Kim, Kang, Baek, Kim, Kim（国民大学） · 2024-02 · 英语 · 关联：Rhysida  
+公开 Windows 版 Rhysida 的解密方法：加密器用时间戳（32 位秒）作 CSPRNG 种子，可枚举重建密钥；配合间歇加密、多线程特征实现文件恢复，仅覆盖 Windows 加密器。  
+<https://arxiv.org/abs/2402.06440>
+
+**150. Rhysida 勒索软件解密方法（Computers & Security 2025）**  
+国民大学团队 / Computers & Security · 2025 · 英语 · 关联：Rhysida  
+期刊版论文，进一步阐述 Rhysida 密钥生成缺陷与 Windows 解密器实现细节，是 arXiv:2402.06440 的正式发表版本。  
+<https://www.sciencedirect.com/science/article/abs/pii/S016740482500029X>
+
+**151. Time as a Key: Breaking Rhysida Ransomware with the Attacker's Own Ciphertext**  
+sigreturn.com · 2026 · 英语 · 关联：Rhysida（ESXi）  
+技术报告：利用密文尾部 0x40C 字节 trailer（RSA-4096-OAEP 包裹密钥、IV、类型字段、OAEP label "Rhysida-0.1"）回放校验，定位 srand(time(NULL)) 的那一秒，从而恢复 ESXi 变种密钥。  
+<https://sigreturn.com/papers/time-as-a-key/time-as-a-key.pdf>
+
+**168. 2026 State of Malware**  
+ThreatDown（Malwarebytes） · 2026-01 · 英语 · 关联：Qilin 等  
+年度恶意软件报告：Qilin 为 2025 年最活跃勒索家族，并统计各家族受害者数与 RansomHub 停运后的流向。  
+<https://www.threatdown.com/wp-content/uploads/2026/01/2026-TD-State-of-Malware-1.pdf>
+
+## 中文资料（16）
 
 **93. SnowSoul 勒索软件解密技术分析**  
 360 安全 · 2025-11-18 · 中文 · 关联：SnowSoul  
@@ -561,7 +681,12 @@ FreeBuf · 2024-02-08 · 中文 · 关联：.LIVE
 长文复盘 GandCrab 各版本与 Bitdefender/警方多次获取密钥、发布解密工具的经过。  
 <https://card.weibo.com/article/m/show/id/2309404381962495224891>
 
-## 开源实现与代码资料（37）
+**174. “Sorry”勒索病毒预警：可在信创系统主动传播，无密钥暂无可靠恢复**  
+中国网（转国家计算机病毒应急处理中心） · 2026-08-11 · 中文 · 关联：Sorry（Linux）  
+国家计算机病毒应急处理中心发布预警：该 Linux 勒索软件可在国内主流发行版（含信创系统）运行并主动传播，无密钥暂无可靠恢复方法，建议做好隔离与备份。  
+<http://news.china.com.cn/2026-08/11/content_118641894.shtml>
+
+## 开源实现与代码资料（42）
 
 **108. CyberArk White Phoenix（间歇加密通用恢复）**  
 CyberArk · 2023 起 · 英语 · 关联：间歇加密家族  
@@ -747,3 +872,28 @@ GitHub 上的开源勒索解密器合集，覆盖多个公开家族。
 Shade Team（原作者） · 2020-04 · 英语 · 关联：Shade / Troldesh  
 原作者公开的 75 万+ 解密密钥仓库（含 5 个主密钥与使用说明）。  
 <https://github.com/shade-team/keys>
+
+**156. INSITO：Rhysida ESXi 勒索恢复工具**  
+IONSEC（Nir Halfon） · 2026-11-07 · 英语 · 关联：Rhysida（ESXi）  
+单文件静态二进制（约 1.4 MB，x86-64，MIT），可直接在 ESXi BusyBox 中运行；针对 ESXi 加密器的 srand(time(NULL)) + glibc rand() 时间种子，利用密文尾部 trailer 回放枚举“那一秒”，实测多次 4/4 字节级恢复。  
+<https://github.com/ionsec/insito>
+
+**158. Memento：Linux 勒索软件运行时随机数记录与恢复工具**  
+KDDI 総合研究所 · 2026-10-16 · 日语/英语 · 关联：Qilin / Babuk / DragonForce / Prince  
+GPL-2.0-only 开源工具（Ubuntu 24.04 / x86-64）：记录阶段监控 CPU 指令型（prefetch/rdtsc 类）、系统调用型（getrandom 等）、vDSO 型三类 PRNG 取数并写入日志；恢复阶段按日志重生成候选密钥、以文件类型与熵自动判定恢复。  
+<https://github.com/KDDIR-SEC/memento>
+
+**161. f6-dfir/Ransomware — HScript 解密工具**  
+F6（f6-dfir） · 2026-12 · 英语 · 关联：HScript  
+F6 的勒索解密工具仓库，HScript 子目录提供 HScriptDec.7z；HScript 于 2026-11 出现，主要针对中东地区，加密文件后缀 .enc，勒索信 hacker_contact.txt，Telegram 联系方式 @fridayx33。  
+<https://github.com/f6-dfir/Ransomware/tree/main/HScript>
+
+**162. JASS-Decryptor（社区解密器）**  
+Xyntrax（Rivitna 原始 Python 脚本） · 2026-10 · 英语 · 关联：JASS（.jass）  
+针对 2026-10 出现的 .jass 样本（勒索信 LOCKED.txt）的 C# 图形化解密器：逆转每个文件前 20,000 字节的 XOR 变换并生成报告；样本疑为自制勒索，家族归属尚未最终确定，属社区工具、未经厂商验证。  
+<https://github.com/Xyntrax/JASS-Decryptor>
+
+**163. unmicro（Dev7 / Micro 解密器）**  
+Rho-9 Systems · 2026-10 · 英语 · 关联：Dev7 / Micro  
+免费社区工具，可恢复 Dev7/Micro 家族的 .cryptedmicro、.crpyted（原文拼写）、.dev7gang 以及 LarpStealer 衍生品 .yuli 文件；5.x 起以 formats.json 保存密钥设置，支持未见过的构建。  
+<https://github.com/Rho-9-Official/Dev7-decryptor>

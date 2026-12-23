@@ -86,7 +86,7 @@
                         <Run Text="https://seed.kisa.or.kr/kisa/Board/133/detailView.do" />
                     </TextBlock>
                     <TextBlock FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True">
-                        <Run Text="· 更多资料（144 项索引与《勒索软件解密方法整理》）：" FontWeight="SemiBold" />
+                        <Run Text="· 更多资料（174 项索引与《勒索软件解密方法整理》）：" FontWeight="SemiBold" />
                         <Run Text="见仓库 docs/RESOURCES.md 与 docs/references/" />
                     </TextBlock>
                 </StackPanel>

@@ -2,6 +2,28 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)（主版本.次版本.修订号）。
 
+## [1.0.5] - 2026-12-23
+
+数据与文档扩充版本（无代码逻辑变更）：把 2025–2026 年公开的勒索家族资料、解密工具与解密方法并入特征库与资料索引，覆盖 No More Ransom 目录中的全部家族并修正一批事实错误。
+
+### 新增
+
+- **特征库家族 97 → 225**（扩展名特征 188 → 204，状态：`free` 143 · `partial` 55 · `key` 26 · `none` 1）：补齐 No More Ransom 解密工具目录中此前缺失的 110 余个家族（777、Globe 系、GlobeImposter、JSWorm、CryptON、Popcorn、MafiaWare666、HermeticRansom、HomuWitch、FunkSec、Prometheus、Hive 周边与大量 2015–2020 老家族等），新增 2025–2026 家族 HScript（F6 解密器）、JASS（社区 XOR 解密器）、Dev7 / Micro（unmicro）、Weaxor（`.weax`，Mallox 系）、Citrus（Sn00py）、DeadLock、The Gentlemen、DragonForce、SafePay、Krybit、Sorry（Linux/CVERC 预警）。每个新条目都标注算法说明、可解状态、工具与来源链接。
+- **新增第 17 类解密方法 `runtime-randomness-record`（运行时随机数记录与离线重建）**：以 KDDI 総合研究所 Memento（2026-10 开源，记录 CPU 指令型 / 系统调用型 / vDSO 型随机源，事后重放 PRNG 恢复 Qilin、Babuk、DragonForce、Prince）为代表，并在 `docs/DECRYPTION-METHODS.md` 增补第 17 节。
+- **资料索引 144 → 174 项**（`docs/references/decryption-resources-174.csv` → `docs/RESOURCES.md`）：新增日本警察厅 Phobos / 8base 解密器、Rhysida 论文与 INSITO、KDDI Memento、F6 HScript、JASS-Decryptor、unmicro、Akira uptime 种子分析、Check Point / BlackFog / ThreatDown 2026 报告、Citrus、Weaxor、RansomHub 残局、Norton 解密工具总览、CVERC “Sorry” 预警等 30 条；分类计数变为 官方目录 18 · 技术分析 60 · 执法与政府 18 · 学术论文 20 · 中文资料 16 · 开源实现 42。
+
+### 修正
+
+- **Rhysida**：`tool` / `url` / `notes` 纠正为 2024-02-12 国民大学（Kookmin University）+ KISA 发布的 Windows 解密器（arXiv:2402.06440，CSPRNG 32 位秒级时间种子；Gen/Avast 2024-02-13 跟进），并补充 ESXi 变种（`srand(time(NULL))` + glibc `rand()`，尾部 0x40C trailer）由 IONSEC INSITO 于 2026-11-07 补上的说明；同步修正 CSV 第 22 项（旧写 2023-08）。
+- **Phobos / 8base**：改为日本警察厅 2025-07-18 发布的 PhDec 解密器（附官方英文指南与 No More Ransom 同步上线信息，浏览器可能误报）。
+- **LockBit**：补充 No More Ransom 已收录日本警察厅制作的 LockBit 3.0 解密器（适用变体有限）。
+- **Qilin / Akira**：补充 2026 年态势（Qilin 在 Check Point Q3 2026 以 366 家居首、仍无公开免费解密器、Memento 仅事前部署有效；Akira Windows 新版以 uptime 计数器作 Yarrow-256 种子）。
+- 更新 `README.md` / `README.en.md` / `AboutPage` / `GuidePage` 中的家族、扩展名、方法类别、状态数量、资料条数与文件路径；`attribution` 改为 174 项资料汇编。
+
+### 说明
+
+- 本次只改数据与文档，自动化测试仍为 108 项（`DatabaseTests` 的 `families >= 80`、`ExtensionCount >= 150`、`Methods >= 16` 与特征库一致性校验均满足新数据）；版本号由维护者在 `OpenUnlocker.Core` / `App` / `Cli` 三个 csproj 中升到 1.0.5 并发版。
+
 ## [1.0.4] - 2026-12-23
 
 全项目审计版本：逐个模块复查 Core 引擎、扫描器、解密服务、报告导出、命令行与 WinUI 界面，修掉一批边界条件与真实误报缺陷，并补齐对应的回归测试。

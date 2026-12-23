@@ -53,7 +53,7 @@
                     </TextBlock>
                     <TextBlock FontSize="12" TextWrapping="Wrap">
                         <Run FontWeight="SemiBold" Text="4. 加密方法与引擎：" />
-                        <Run Text="解释 16 类方法的密钥体系、已知攻击面、代表家族与对应引擎（10 类加密方案 + 6 类按攻击面归纳的获取/恢复方法），帮助判断“这个家族到底能不能解”。" />
+                        <Run Text="解释 17 类方法的密钥体系、已知攻击面、代表家族与对应引擎（10 类加密方案 + 7 类按攻击面归纳的获取/恢复方法），帮助判断“这个家族到底能不能解”。" />
                     </TextBlock>
                     <TextBlock FontSize="12" TextWrapping="Wrap">
                         <Run FontWeight="SemiBold" Text="5. 应急恢复指南：" />
@@ -78,7 +78,7 @@
                     <TextBlock Text="· Trend Micro Ransomware File Decryptor（https://success.trendmicro.com/solution/1114221）" FontSize="12" IsTextSelectionEnabled="True" />
                     <TextBlock Text="· CISA/FBI ESXiArgs-Recover（https://github.com/cisagov/ESXiArgs-Recover）" FontSize="12" IsTextSelectionEnabled="True" />
                     <TextBlock Text="· CyberArk White Phoenix、SRLabs Black Basta Buster、Truesec TSDecryptors、奇安信 RedDrip7 解密器（GitHub 开源）" FontSize="12" TextWrapping="Wrap" />
-                    <TextBlock Text="· 《勒索软件解密方法整理》（2026-12 资料汇编）与 144 项资料索引：见仓库 docs/RESOURCES.md 与 docs/references/" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock Text="· 《勒索软件解密方法整理》（2026-12 资料汇编）与 174 项资料索引：见仓库 docs/RESOURCES.md 与 docs/references/" FontSize="12" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 

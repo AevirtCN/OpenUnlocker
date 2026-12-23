@@ -1,12 +1,12 @@
 # 勒索加密方法与内置引擎详解
 
-本文档是 OpenUnlocker「加密方法与引擎」页面的文字版手册：先按 16 类方法说明密钥体系、已知解密思路与代表家族（第 1–10 类按加密方案划分，第 11–16 类按“解密所依赖的弱点”划分，后者整理自《勒索软件解密方法整理》资料汇编，全部 144 项出处见 [RESOURCES.md](RESOURCES.md)），再逐个说明 10 个内置引擎（7 个文件型 + 3 个密钥恢复）的全部参数、取值与典型用法（v1.0.3 扩充）。
+本文档是 OpenUnlocker「加密方法与引擎」页面的文字版手册：先按 17 类方法说明密钥体系、已知解密思路与代表家族（第 1–10 类按加密方案划分，第 11–17 类按“解密所依赖的弱点”划分，后者整理自《勒索软件解密方法整理》资料汇编，全部 174 项出处见 [RESOURCES.md](RESOURCES.md)），再逐个说明 10 个内置引擎（7 个文件型 + 3 个密钥恢复）的全部参数、取值与典型用法（v1.0.5 增补第 17 类与 Rhysida / KDDI Memento 等新进展）。
 
 > 阅读原则：**“可解”永远取决于密钥是否可恢复**（内存残留、私钥泄露、算法缺陷、已知明文对、弱口令），而不是工具本身。强加密（AES + RSA / ChaCha20 + Curve25519）没有捷径。
 
 ---
 
-## 一、16 类方法与加密方案
+## 一、17 类方法与加密方案
 
 ### 1. AES + RSA 混合加密（主流方案，`aes-rsa`）
 
@@ -97,18 +97,18 @@
 ### 12. 伪随机数种子可预测（`prng-time-seed`）
 
 - **思路**：密钥由可预测的计时器值或弱 PRNG 派生。借助日志中的加密起止时间与文件修改时间缩小种子区间，再用 GPU（CUDA）枚举时间戳，并以已知文件头（如 `%PDF`）验证候选密钥。
-- **代表案例**：Akira Linux 版（纳秒级计时器作 Yarrow PRNG 种子，1500 轮 SHA-256 + RSA-4096；2025-03 被 `akira-bruteforce` 以 16 块 RTX 4090 约 10 小时攻破，数日内修补）、lucker（文件修改时间种子 + PDF 文件头验证）、Phobos（PBKDF2 与时间信息弱点，CERT Polska CUDA 概念验证）。
-- **对应引擎**：外部枚举工具；拿到密钥后用 `aes-key`。
+- **代表案例**：Akira Linux 版（纳秒级计时器作 Yarrow PRNG 种子，1500 轮 SHA-256 + RSA-4096；2025-03 被 `akira-bruteforce` 以 16 块 RTX 4090 约 10 小时攻破，数日内修补）、Akira Windows 变体（2026-10 公开：以机器 uptime 计数器为 Yarrow-256 种子，盲测 4/4 文件字节级恢复）、Rhysida（Windows 2024-02，CSPRNG 以 32 位秒级时间戳为种子，国民大学 + KISA 解密器 / Gen 跟进；ESXi 2026-11，`srand(time(NULL))` + glibc `rand()`，IONSEC INSITO 以密文尾部 trailer 回放定位“那一秒”，实测 4/4）、lucker（文件修改时间种子 + PDF 文件头验证）、Phobos（PBKDF2 与时间信息弱点，CERT Polska CUDA 概念验证）。
+- **对应引擎**：外部枚举工具（`akira-bruteforce` / `phobos-cuda-decryptor-poc` / INSITO）；拿到密钥后用 `aes-key`。
 
 ### 13. 间歇加密 / 部分加密的文件重建（`partial-encryption`）
 
 - **思路**：只加密头尾或间隔块，中间保留明文；无需密钥即可重建：对 PDF 流对象删除附加过滤器、拼接文本片段、逆转 hex 与 CMAP 混淆，对 ZIP 结构的 Office 文档重建可解析结构。
-- **代表案例**：BlackCat/ALPHV、Play、Qilin/Agenda、BianLian、DarkBit、ESXiArgs、DoNex（>1 MB）、Lorenz（48 字节整数倍文件末尾 48 字节永久丢失）、Onyx（>2 MB 被覆盖为随机数据）。
+- **代表案例**：BlackCat/ALPHV、Play、Qilin/Agenda、BianLian、DarkBit、ESXiArgs、DoNex（>1 MB）、Lorenz（48 字节整数倍文件末尾 48 字节永久丢失）、Onyx（>2 MB 被覆盖为随机数据）、JASS（2026-10，仅前 20,000 字节被 XOR，社区工具内置密钥流即可还原）。
 - **对应工具**：CyberArk White Phoenix（开源）、CISA ESXiArgs-Recover（重建 ESXi 配置）。结果是“部分恢复”，应单独报告。
 
 ### 14. 运行时密钥托管与行为止损（`runtime-key-escrow`）
 
-- **思路**：在加密发生时截获密钥并保存——PayBreak 钩住 `CryptEncrypt`/`CryptExport` 导出会话密钥、IV、模式并用用户公钥加密后写入只追加密钥库；PRNG 钩子保存随机值（Virus Bulletin 2025）；CryptoDrop/CryptoLock 以过滤驱动监测熵差并暂停可疑进程（实验中位损失约 10 个文件）。
+- **思路**：在加密发生时截获密钥并保存——PayBreak 钩住 `CryptEncrypt`/`CryptExport` 导出会话密钥、IV、模式并用用户公钥加密后写入只追加密钥库；PRNG 钩子保存随机值（Virus Bulletin 2025；KDDI Memento 在 Linux 上记录随机数请求，见第 17 类）；CryptoDrop/CryptoLock 以过滤驱动监测熵差并暂停可疑进程（实验中位损失约 10 个文件）。
 - **对应引擎**：无（属于事前防护，见指南页建议）；被及时阻断的加密更利于内存取证与部分恢复。
 
 ### 15. 内存取证恢复密钥（`memory-forensics`）
@@ -121,6 +121,13 @@
 
 - **思路**：卷影副本 / 系统还原点（`vssadmin list shadows`）、备份、反删除工具；ESXiArgs 用 CISA ESXiArgs-Recover 重建配置；对“先复制、加密副本、再删除原件”或只加密部分字节的样本，从磁盘残留找回部分数据（腾讯云鼎案例找回约六至七成设计图纸，文件前 150 KB 可能丢失，小文件难恢复）。
 - **结果定位**：属于“数据恢复”而非解密，应如实标注为部分恢复并说明原因。
+
+### 17. 运行时随机数记录与离线重建（`runtime-randomness-record`）
+
+- **思路**：勒索软件生成文件密钥前会向操作系统或 CPU 索取随机数（`getrandom`、`/dev/urandom`、RDRAND、rdtsc 计时等）。若在加密发生前已部署监控并记录这些随机数请求（原始字节、调用点、时间），事后即可离线重放同一 PRNG 路径得到候选密钥，无需与攻击者交互。属“事前埋点、事后解密”，与第 14 类的运行时密钥托管互补：不钩住密钥 API 本体，而是复现随机数流。
+- **代表案例**：KDDI 総合研究所 Memento（2026-10 开源，GPL-2.0-only，Linux / Ubuntu 24.04 / x86-64 验证）：记录阶段监控 CPU 指令型（prefetch / rdtsc 类）、系统调用型（getrandom 等）、vDSO 型三类随机源并写入日志；恢复阶段按日志重生成候选密钥，以文件类型与熵自动判定并批量恢复。模拟验证覆盖 Qilin、Babuk、DragonForce、Prince：Qilin 100 文件 0.36 h、500 文件 45 h 且 100% 恢复；Babuk 需先从进程内存转储提取公钥（准确率 >99.9%），100 文件 11 h、500 文件 54 h。相关论文将在 CSS2026 发表。
+- **对应引擎**：无内置引擎；外部工具 `KDDI Memento`（OpenUnlocker 不内置随机数钩子）。
+- **局限**：必须事前部署；仅覆盖同一随机数路径的 Linux 家族；仍在论文与专利申请阶段，生产环境需实测验证。
 
 ---
 

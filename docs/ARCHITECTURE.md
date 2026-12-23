@@ -27,7 +27,7 @@ OpenUnlocker 由三个项目加一组测试组成，核心逻辑与界面严格�
 
 ### 模型（`Models/`）
 
-- 参考资料：`docs/RESOURCES.md`（144 项索引）与 `docs/references/`（资料汇编 docx 与 CSV 原文）为特征库与方法库的来源说明，不参与编译。
+- 参考资料：`docs/RESOURCES.md`（174 项索引）与 `docs/references/`（资料汇编 docx 与 CSV 原文）为特征库与方法库的来源说明，不参与编译。
 - `RansomwareFamily`：特征库中的家族条目——`Id / Name / Aliases / FirstSeen / Extensions / NoteNames / NoteMarkers / Algorithm / Status / Engine / Tool / Url / Notes`；
 - `EncryptionMethod`：加密方案分类——`Id / Name / Scheme / Attack / Families / Engine / Notes`（另带 `xref` 中供 XAML 直接绑定的 `AttackLine / FamiliesLine / EngineLine`）；
 - `DecryptStatus`：`free / partial / key / none` 四个状态常量及中文标签（可免费解密 / 部分可解 / 需要专属密钥 / 暂无方案）；
@@ -36,7 +36,7 @@ OpenUnlocker 由三个项目加一组测试组成，核心逻辑与界面严格�
 
 ### 特征库（`Database/`）
 
-- `RansomwareDatabase.LoadDefault()` 读取程序集内嵌资源 `Data/ransomware-db.json`（v1.0.3：97 个家族、188 个去重扩展名特征、16 类方法）；`LoadFromJson(string)` / `LoadFromFile(path)` 用于自定义或更新特征库；
+- `RansomwareDatabase.LoadDefault()` 读取程序集内嵌资源 `Data/ransomware-db.json`（v1.0.5：225 个家族、204 个去重扩展名特征、17 类方法）；`LoadFromJson(string)` / `LoadFromFile(path)` 用于自定义或更新特征库；
 - `FindById(id)` 按 ID 查找家族，`FindByExtension(ext)` 大小写不敏感并自动统一前导点；
 - `MatchNote(fileName, content)`：勒索信文件名支持 `*` / `?` 通配；`GenericNoteNames`（`readme.txt`、`info.txt` 等）不单凭文件名命中，需内容包含 `noteMarkers` 才匹配，以降低误报；
 - 构建时同时生成扩展名索引（`ExtensionCount`）。
@@ -95,9 +95,9 @@ OpenUnlocker 由三个项目加一组测试组成，核心逻辑与界面严格�
   - `ScanPage`：路径输入 + 浏览 + 开始扫描 → 进度 / 摘要 `InfoBar` / 建议 → 左右两栏（识别出的家族列表 + 发现明细列表）；
   - `DecryptPage`：五段卡片（① 文件引擎与密钥 ② 已知明文对 ③ 密钥恢复 ④ 待解密文件 ⑤ 输出与执行）；
   - `DatabasePage`：搜索框 + 状态下拉 + 左侧家族列表 + 右侧详情面板（未选中时显示空态提示）；
-  - `MethodsPage`：16 类方法列表（10 类加密方案 + 6 类按攻击面归纳的获取/恢复方法）+ 文件引擎列表（7 个）+ 密钥恢复引擎列表（3 个）；
+  - `MethodsPage`：17 类方法列表（10 类加密方案 + 7 类按攻击面归纳的获取/恢复方法）+ 文件引擎列表（7 个）+ 密钥恢复引擎列表（3 个）；
   - `GuidePage`：警告 `InfoBar` + 8 步流程时间线 + 外部资源卡片；
-  - `AboutPage`：版本（动态读取程序集版本，当前 1.0.4）/ 许可 / 仓库 / 功能速览 / 资料来源 / 免责声明。
+  - `AboutPage`：版本（动态读取程序集版本，当前 1.0.5）/ 许可 / 仓库 / 功能速览 / 资料来源 / 免责声明。
 
 ## 3. OpenUnlocker.Cli（命令行工具）
 
