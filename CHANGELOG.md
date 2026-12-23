@@ -2,6 +2,12 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)（主版本.次版本.修订号）。
 
+## [Unreleased]
+
+### 修复
+
+- **修复 `shortkey-bruteforce` 在 AES 等密文上的误报**：此前仅凭 2–3 字节短魔数前缀（`MZ`、`BM`、`GZIP`、`ID3`、`BZh`）即可得分，而 2 字节密钥暴力破解会枚举全部 65536 种前缀，必然在任意密文开头“撞”出 `BM`/`MZ` 并误报成功（例：对合成 WannaCry 的 AES-128-CBC 文件报置信度 0.86，还原结果实为随机乱码）。现在这些短魔数必须通过结构字段复核才计分或被 `Identify` 识别：PE 校验 `e_lfanew` 指向 `PE\0\0`、BMP 校验保留位/像素偏移/DIB 头大小/宽高、GZIP 校验方法字节与保留标志位、ID3 校验版本与 syncsafe 大小、BZIP2 校验 `1AY&SY` 块魔数；`Score` / `StrongScore` / `Identify` 行为保持一致。新增回归测试覆盖短魔数结构校验与“AES-CBC 密文在 1/2 字节 `shortkey-bruteforce` 下必须失败”。
+
 ## [1.0.3] - 2026-12-21
 
 引擎大版本更新：新增 3 个文件型解密引擎、全面增强现有引擎，并加入命令行工具与报告导出。

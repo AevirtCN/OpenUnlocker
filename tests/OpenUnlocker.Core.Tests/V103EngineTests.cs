@@ -36,6 +36,29 @@ public class ShortKeyBruteForceV103Tests
     }
 
     [Fact]
+    public void ShortKeyBruteForce_DoesNotFalsePositiveOnAesCiphertext()
+    {
+        // 复现 WannaCry 合成样本暴露的误报：AES-CBC 密文在 2 字节 XOR/ADD/SUB 暴破下
+        // 总能撞出 "BM"/"MZ" 前缀，但结构复核后不应再被判为“成功”
+        var plain = Encoding.UTF8.GetBytes(new string('A', 16) + string.Concat(Enumerable.Repeat("OpenUnlocker 合成测试数据 2026。", 220)));
+        var key = new byte[] { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF };
+        using var aes = Aes.Create();
+        aes.Key = key; aes.IV = new byte[16]; aes.Mode = CipherMode.CBC; aes.Padding = PaddingMode.PKCS7;
+        var cipher = aes.CreateEncryptor().TransformFinalBlock(plain, 0, plain.Length);
+
+        var engine = new XorBruteForceEngine();
+        foreach (var maxLen in new[] { "1", "2" })
+        {
+            var result = engine.Decrypt(cipher, new EngineRequest
+            {
+                Options = new Dictionary<string, string> { ["mode"] = "auto", ["maxKeyLength"] = maxLen, ["minScore"] = "0.6" }
+            });
+            _out.WriteLine($"maxKeyLength={maxLen}: success={result.Success} msg={result.Message}");
+            Assert.False(result.Success, $"AES 密文不应被短密钥暴破判为成功（maxKeyLength={maxLen}）：{result.Message}");
+        }
+    }
+
+    [Fact]
     public void AutoMode_FindsTwoByteAddKey()
     {
         var key = new byte[] { 0x37, 0xC1 };
@@ -610,7 +633,7 @@ public class SignatureAndReportV103Tests
         // 所有 Score 能给出正分的短样本，其前 8 字节都应能通过预筛
         var samples = new[]
         {
-            "%PDF-1.7\n hello world", "MZ\u0090\u0000\u0003\u0000\u0000\u0000", "GIF89a\u0001\u0000\u0001\u0000",
+            "%PDF-1.7\n hello world", "GIF89a\u0001\u0000\u0001\u0000",
             "Rar!\u001A\u0007\u0000", "PK\u0003\u0004\u0014\u0000\u0000\u0000", "{\\rtf1\\ansi", "-----BEGIN CERTIFICATE-----\n",
             "\u00EF\u00BB\u00BF\u00E4\u00BD\u00A0\u00E5\u00A5\u00BD hello",
             "\u001A\u0045\u00DF\u00A3\u0093\u0042\u0082\u0088", "fLaC\u0000\u0000\u0000\u0022",
@@ -621,11 +644,85 @@ public class SignatureAndReportV103Tests
             Assert.True(FileSignatureInspector.Score(bytes) > 0, $"Score 应命中：{s}");
             Assert.True(FileSignatureInspector.LooksPlausiblePrefix(bytes), $"预筛应放行：{s}");
         }
+        // 结构完整的 PE（MZ + e_lfanew + PE\0\0）是 Score 的命中项，预筛必须放行
+        var pe = new byte[0x60];
+        pe[0] = (byte)'M'; pe[1] = (byte)'Z';
+        pe[0x3C] = 0x40;
+        pe[0x40] = (byte)'P'; pe[0x41] = (byte)'E';
+        Assert.True(FileSignatureInspector.Score(pe) > 0.9);
+        Assert.True(FileSignatureInspector.LooksPlausiblePrefix(pe));
+
         // UTF-16 BOM 文本不在 Score 的命中集合内，但预筛也应放行，让候选进入完整评分
         Assert.True(FileSignatureInspector.LooksPlausiblePrefix(Encoding.Latin1.GetBytes("\u00FF\u00FEh\u0000e\u0000l\u0000l\u0000o\u0000")));
 
         var random = new byte[] { 0x91, 0x02, 0xFA, 0x33, 0xC7, 0x18, 0x6E, 0xD4 };
         Assert.False(FileSignatureInspector.LooksPlausiblePrefix(random));
+    }
+
+    [Fact]
+    public void ShortMagics_RequireStructuralValidation()
+    {
+        // 2 字节密钥暴破可以稳定把任意文件头变成 "BM" / "MZ"；仅凭前缀不得计分
+        var rnd = new byte[256];
+        new Random(20261223).NextBytes(rnd);
+
+        var bmJunk = (byte[])rnd.Clone();
+        bmJunk[0] = (byte)'B'; bmJunk[1] = (byte)'M';
+        bmJunk[6] = 0x7F; // 保留字段非零 → 不是合法 BMP
+        Assert.True(FileSignatureInspector.Score(bmJunk) < 0.5, $"BM 垃圾不应得分：{FileSignatureInspector.Score(bmJunk):0.00}");
+        Assert.NotEqual("BMP", FileSignatureInspector.Identify(bmJunk));
+
+        var mzJunk = (byte[])rnd.Clone();
+        mzJunk[0] = (byte)'M'; mzJunk[1] = (byte)'Z';
+        mzJunk[0x3C] = 0xFF; mzJunk[0x3D] = 0xFF; mzJunk[0x3E] = 0xFF; mzJunk[0x3F] = 0x7F; // e_lfanew 越界
+        Assert.True(FileSignatureInspector.Score(mzJunk) < 0.5);
+        Assert.NotEqual("MZ/EXE/DLL", FileSignatureInspector.Identify(mzJunk));
+
+        var gzJunk = (byte[])rnd.Clone();
+        gzJunk[0] = 0x1F; gzJunk[1] = 0x8B; gzJunk[2] = 0x08; gzJunk[3] = 0xE0; // 保留标志位非 0
+        Assert.True(FileSignatureInspector.Score(gzJunk) < 0.5);
+        Assert.True(FileSignatureInspector.StrongScore(gzJunk) == 0);
+        Assert.NotEqual("GZIP", FileSignatureInspector.Identify(gzJunk));
+
+        var id3Junk = (byte[])rnd.Clone();
+        id3Junk[0] = (byte)'I'; id3Junk[1] = (byte)'D'; id3Junk[2] = (byte)'3';
+        id3Junk[6] = 0xFF; // syncsafe 字节最高位必须为 0
+        Assert.True(FileSignatureInspector.Score(id3Junk) < 0.5);
+        Assert.NotEqual("MP3(ID3)", FileSignatureInspector.Identify(id3Junk));
+
+        // 结构自洽的真实格式仍应被高分识别
+        var bmp = new byte[64];
+        bmp[0] = (byte)'B'; bmp[1] = (byte)'M';
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(2, 4), 64);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(10, 4), 54);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(14, 4), 40);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(18, 4), 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(22, 4), 1);
+        Assert.True(FileSignatureInspector.Score(bmp) > 0.88, $"合法 BMP 应高分：{FileSignatureInspector.Score(bmp):0.00}");
+        Assert.Equal("BMP", FileSignatureInspector.Identify(bmp));
+
+        var pe = new byte[0x100];
+        pe[0] = (byte)'M'; pe[1] = (byte)'Z';
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(pe.AsSpan(0x3C, 4), 0x40);
+        pe[0x40] = (byte)'P'; pe[0x41] = (byte)'E';
+        Assert.True(FileSignatureInspector.Score(pe) > 0.88);
+        Assert.Equal("MZ/EXE/DLL", FileSignatureInspector.Identify(pe));
+
+        var gz = new byte[32];
+        gz[0] = 0x1F; gz[1] = 0x8B; gz[2] = 0x08; gz[3] = 0x00;
+        Assert.True(FileSignatureInspector.Score(gz) > 0.88);
+        Assert.Equal("GZIP", FileSignatureInspector.Identify(gz));
+
+        var id3 = new byte[32];
+        Encoding.ASCII.GetBytes("ID3").CopyTo(id3, 0);
+        id3[3] = 4; id3[4] = 0; id3[5] = 0; id3[9] = 10; // 标签体 10 字节
+        Assert.True(FileSignatureInspector.Score(id3) > 0.88);
+        Assert.Equal("MP3(ID3)", FileSignatureInspector.Identify(id3));
+
+        var bz = new byte[32];
+        Encoding.ASCII.GetBytes("BZh91AY&SY").CopyTo(bz, 0);
+        Assert.True(FileSignatureInspector.Score(bz) > 0.88);
+        Assert.Equal("BZIP2", FileSignatureInspector.Identify(bz));
     }
 
     [Fact]

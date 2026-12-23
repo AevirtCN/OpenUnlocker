@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 OpenUnlocker contributors
 
+using System.Buffers.Binary;
 using System.Text;
 
 namespace OpenUnlocker.Core.Engines;
@@ -134,17 +135,16 @@ public static class FileSignatureInspector
 
         if (IsWebp(data)) return 0.95;
 
-        foreach (var (_, magic, offset) in Magics)
+        foreach (var (name, magic, offset) in Magics)
         {
             if (offset == 0)
             {
                 if (data.Length >= magic.Length && data[..magic.Length].SequenceEqual(magic))
                 {
-                    // 2–3 字节弱魔数（MZ、BMP、GZIP、ID3、BZh）随机撞上的概率远高于 ≥4 字节魔数，给较低基础分，
-                    // 避免“MZ + 一堆可打印垃圾”压过纯文本（纯文本最高 0.96）
-                    return magic.Length >= 4
-                        ? 0.90 + 0.09 * PrintableRatio(data)
-                        : 0.80 + 0.12 * PrintableRatio(data);
+                    if (magic.Length >= 4) return 0.90 + 0.09 * PrintableRatio(data);
+                    // 2–3 字节短魔数（MZ / BMP / GZIP / ID3 / BZh）在 2 字节密钥暴破下必然会被“撞”出来，
+                    // 必须通过结构字段复核才计分，否则按未命中继续尝试后面的规则。
+                    if (ValidateShortMagic(data, name)) return 0.90 + 0.08 * PrintableRatio(data);
                 }
             }
             else if (data.Length >= offset + magic.Length && data.Slice(offset, magic.Length).SequenceEqual(magic))
@@ -176,6 +176,58 @@ public static class FileSignatureInspector
     }
 
     /// <summary>
+    /// 对 2–3 字节短魔数做结构复核。只看“MZ”/“BM”这类前缀时，2 字节密钥暴破可以在任意密文的开头
+    /// 撞出同样的两个字节（65536 种前缀全覆盖），所以必须再由后续头部字段确认。
+    /// </summary>
+    private static bool ValidateShortMagic(ReadOnlySpan<byte> data, string name)
+    {
+        switch (name)
+        {
+            case "MZ/EXE/DLL":
+            {
+                if (data.Length < 0x40) return false;
+                var lfanew = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(0x3C, 4));
+                if (lfanew < 0x40 || lfanew > data.Length - 4) return false;
+                return data[lfanew] == 0x50 && data[lfanew + 1] == 0x45
+                    && data[lfanew + 2] == 0x00 && data[lfanew + 3] == 0x00; // "PE\0\0"
+            }
+            case "BMP":
+            {
+                if (data.Length < 26) return false;
+                if (data[6] != 0 || data[7] != 0 || data[8] != 0 || data[9] != 0) return false;
+                var offBits = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(10, 4));
+                if (offBits < 26 || offBits > (uint)data.Length) return false;
+                var dibSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(14, 4));
+                if (dibSize is not (12u or 40u or 52u or 56u or 64u or 108u or 124u)) return false;
+                if (dibSize > (uint)(data.Length - 14)) return false;
+                var width = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(18, 4));
+                var height = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(22, 4));
+                return width != 0 && height != 0
+                    && Math.Abs((long)width) <= (1 << 20) && Math.Abs((long)height) <= (1 << 20);
+            }
+            case "GZIP":
+                if (data.Length < 10 || data[2] != 0x08) return false;
+                return (data[3] & 0xE0) == 0; // 保留标志位必须为 0
+            case "MP3(ID3)":
+            {
+                if (data.Length < 10) return false;
+                if (data[3] is < 2 or > 4 || data[3] == 0xFF || data[4] == 0xFF) return false;
+                if ((data[5] & 0x0F) != 0) return false;
+                if ((data[6] | data[7] | data[8] | data[9]) >= 0x80) return false;
+                var tagSize = (data[6] << 21) | (data[7] << 14) | (data[8] << 7) | data[9];
+                return tagSize > 0 && tagSize + 10 <= data.Length;
+            }
+            case "BZIP2":
+                if (data.Length < 10) return false;
+                if (data[3] < (byte)'1' || data[3] > (byte)'9') return false;
+                return data[4] == 0x31 && data[5] == 0x41 && data[6] == 0x59
+                    && data[7] == 0x26 && data[8] == 0x53 && data[9] == 0x59; // "1AY&SY"
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
     /// 严格评分：只接受长度 ≥ 4 字节的强魔数、ftyp、WebP 或高可信文本，单块随机数据误报率可忽略。
     /// 用于内存密钥搜索等需要在上百万个候选上验证的场合。
     /// </summary>
@@ -185,15 +237,17 @@ public static class FileSignatureInspector
 
         if (IsWebp(data)) return 0.95;
 
-        foreach (var (_, magic, offset) in Magics)
+        foreach (var (name, magic, offset) in Magics)
         {
-            if (magic.Length < 4) continue;
             if (offset == 0)
             {
                 if (data.Length >= magic.Length && data[..magic.Length].SequenceEqual(magic))
-                    return 0.90 + 0.09 * PrintableRatio(data);
+                {
+                    if (magic.Length >= 4) return 0.90 + 0.09 * PrintableRatio(data);
+                    if (ValidateShortMagic(data, name)) return 0.90 + 0.08 * PrintableRatio(data);
+                }
             }
-            else if (data.Length >= offset + magic.Length && data.Slice(offset, magic.Length).SequenceEqual(magic))
+            else if (magic.Length >= 4 && data.Length >= offset + magic.Length && data.Slice(offset, magic.Length).SequenceEqual(magic))
             {
                 return 0.95;
             }
@@ -221,7 +275,10 @@ public static class FileSignatureInspector
         if (IsWebp(data)) return "WebP";
         foreach (var (name, magic, offset) in Magics)
         {
-            if (offset == 0 && data.Length >= magic.Length && data[..magic.Length].SequenceEqual(magic)) return name;
+            if (offset == 0 && data.Length >= magic.Length && data[..magic.Length].SequenceEqual(magic))
+            {
+                if (magic.Length >= 4 || ValidateShortMagic(data, name)) return name;
+            }
             if (offset > 0 && data.Length >= offset + magic.Length && data.Slice(offset, magic.Length).SequenceEqual(magic)) return name;
         }
         if (data.Length >= 12 && data.Slice(4, 4).SequenceEqual(Ftyp))
@@ -237,7 +294,6 @@ public static class FileSignatureInspector
         }
         if (StartsWithAscii(data, "<?xml")) return "XML";
         if (StartsWithAscii(data, "<!DOCTYPE") || StartsWithAscii(data, "<html") || StartsWithAscii(data, "<HTML")) return "HTML";
-        if (data.Length >= 3 && data[0] == 0x1F && data[1] == 0x8B && data[2] == 0x08) return "GZIP";
         if (Score(data) >= 0.55) return "纯文本";
         return null;
     }
