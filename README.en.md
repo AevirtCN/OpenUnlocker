@@ -18,7 +18,7 @@ One desktop app that walks you through the whole incident: **identify the ransom
 [![Stars](https://img.shields.io/github/stars/AevirtCN/OpenUnlocker?style=social)](https://github.com/AevirtCN/OpenUnlocker/stargazers)
 [![Gitee](https://img.shields.io/badge/Gitee-aevirtcn%2FOpenUnlocker-c71d23)](https://gitee.com/aevirtcn/OpenUnlocker)
 
-[Download v1.0.5](#download-prebuilt-binaries) ｜ [What it does](#what-it-does) ｜ [Built-in engines](#built-in-engines) ｜ [CLI](#command-line-tool-ouexe) ｜ [Screenshots](#screenshots--ui) ｜ [Chinese README](README.md)
+[Download v1.0.6](#download-prebuilt-binaries) ｜ [What it does](#what-it-does) ｜ [Built-in engines](#built-in-engines) ｜ [CLI](#command-line-tool-ouexe) ｜ [Screenshots](#screenshots--ui) ｜ [Chinese README](README.md)
 
 | 225 ransomware families | 204 extension signatures | 10 built-in engines | 17 encryption methods | 108 automated tests |
 | :---: | :---: | :---: | :---: | :---: |
@@ -38,8 +38,8 @@ Don't want to build it yourself? Grab a release package — **unzip and double-c
 
 | Channel | Links |
 | --- | --- |
-| **GitHub Releases (recommended)** | [`OpenUnlocker-v1.0.5-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.5/OpenUnlocker-v1.0.5-win-x64.zip) (GUI)<br>[`OpenUnlocker-v1.0.5-cli-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.5/OpenUnlocker-v1.0.5-cli-win-x64.zip) (CLI, single-file `ou.exe`) |
-| **Gitee Releases (mirror, faster in mainland China)** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.5> |
+| **GitHub Releases (recommended)** | [`OpenUnlocker-v1.0.6-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.6/OpenUnlocker-v1.0.6-win-x64.zip) (GUI)<br>[`OpenUnlocker-v1.0.6-cli-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.6/OpenUnlocker-v1.0.6-cli-win-x64.zip) (CLI, single-file `ou.exe`) |
+| **Gitee Releases (mirror, faster in mainland China)** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.6> |
 
 > - Requirements: Windows 10 1809 (build 17763) or later / Windows 11, x64.
 > - Windows SmartScreen may warn about an "unknown publisher" on first launch (no code-signing certificate). Click **More info → Run anyway**; the full source is in this repository, and you can also build it yourself.

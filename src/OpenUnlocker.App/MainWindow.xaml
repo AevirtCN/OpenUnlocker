@@ -20,8 +20,11 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Width="22" Height="22" CornerRadius="6" Background="{StaticResource BrandBlueBrush}" VerticalAlignment="Center">
-                <FontIcon Glyph="&#xE785;" FontSize="12" Foreground="White" />
+            <Border x:Name="TitleBarBadge" Grid.Column="0" Width="22" Height="22" CornerRadius="6" Background="{StaticResource BrandBlueBrush}" VerticalAlignment="Center">
+                <Grid>
+                    <FontIcon x:Name="TitleBarGlyph" Glyph="&#xE785;" FontSize="12" Foreground="White" />
+                    <Image x:Name="TitleBarIcon" Stretch="Uniform" Visibility="Collapsed" />
+                </Grid>
             </Border>
             <TextBlock Grid.Column="1" Text="OpenUnlocker" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
             <TextBlock Grid.Column="2" Text="开源勒索文件解密工具 · AGPL-3.0" FontSize="12"

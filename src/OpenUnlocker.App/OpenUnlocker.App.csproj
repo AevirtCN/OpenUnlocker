@@ -7,6 +7,7 @@
     <RootNamespace>OpenUnlocker.App</RootNamespace>
     <AssemblyName>OpenUnlocker</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <Platforms>x86;x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
     <UseWinUI>true</UseWinUI>
@@ -18,7 +19,7 @@
     <LangVersion>12</LangVersion>
     <AssemblyTitle>OpenUnlocker</AssemblyTitle>
     <Product>OpenUnlocker</Product>
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
@@ -29,6 +30,16 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OpenUnlocker.Core\OpenUnlocker.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 程序图标：exe / 任务栏 / 窗口共用；AppIcon.svg 为矢量源文件，改图后重新生成 ico 即可 -->
+    <Content Include="Assets\AppIcon.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\AppIcon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

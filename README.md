@@ -18,7 +18,7 @@
 [![Stars](https://img.shields.io/github/stars/AevirtCN/OpenUnlocker?style=social)](https://github.com/AevirtCN/OpenUnlocker/stargazers)
 [![Gitee](https://img.shields.io/badge/Gitee-aevirtcn%2FOpenUnlocker-c71d23)](https://gitee.com/aevirtcn/OpenUnlocker)
 
-[下载 v1.0.5](#下载成品免安装) ｜ [功能总览](#它能做什么) ｜ [内置引擎](#内置引擎一览) ｜ [命令行 CLI](#命令行工具ouexe) ｜ [解密方法手册](docs/DECRYPTION-METHODS.md) ｜ [应急指南](#5-应急恢复指南guidepage)
+[下载 v1.0.6](#下载成品免安装) ｜ [功能总览](#它能做什么) ｜ [内置引擎](#内置引擎一览) ｜ [命令行 CLI](#命令行工具ouexe) ｜ [解密方法手册](docs/DECRYPTION-METHODS.md) ｜ [应急指南](#5-应急恢复指南guidepage)
 
 | 225 个勒索家族 | 204 个扩展名特征 | 10 个内置引擎 | 17 类加密方法 | 108 项自动化测试 |
 | :---: | :---: | :---: | :---: | :---: |
@@ -38,8 +38,8 @@
 
 | 下载渠道 | 链接 |
 | --- | --- |
-| **GitHub Releases（推荐）** | [`OpenUnlocker-v1.0.5-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.5/OpenUnlocker-v1.0.5-win-x64.zip)（图形界面）<br>[`OpenUnlocker-v1.0.5-cli-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.5/OpenUnlocker-v1.0.5-cli-win-x64.zip)（命令行 `ou.exe`） |
-| **Gitee 发行版（国内）** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.5> |
+| **GitHub Releases（推荐）** | [`OpenUnlocker-v1.0.6-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.6/OpenUnlocker-v1.0.6-win-x64.zip)（图形界面）<br>[`OpenUnlocker-v1.0.6-cli-win-x64.zip`](https://github.com/AevirtCN/OpenUnlocker/releases/download/v1.0.6/OpenUnlocker-v1.0.6-cli-win-x64.zip)（命令行 `ou.exe`） |
+| **Gitee 发行版（国内）** | <https://gitee.com/aevirtcn/OpenUnlocker/releases/tag/v1.0.6> |
 
 > - 系统要求：Windows 10 1809（17763）及以上 / Windows 11，x64。
 > - 首次运行 SmartScreen 可能提示“未知发布者”——本程序未购买代码签名证书，点「更多信息 → 仍要运行」即可；所有源码公开在仓库内，也可以按下文自行编译。
